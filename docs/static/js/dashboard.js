@@ -1,0 +1,300 @@
+(function () {
+  const SIDEBAR_STORAGE_KEY = 'auction_report_sidebar_collapsed';
+  let activeRadarChart = null;
+
+  function formatKoreanWon(amount) {
+    const n = Math.round(Number(amount) || 0);
+    if (Math.abs(n) >= 100000000) {
+      return (n / 100000000).toFixed(2) + '억 (' + n.toLocaleString('ko-KR') + '원)';
+    }
+    if (Math.abs(n) >= 10000) {
+      return Math.round(n / 10000).toLocaleString('ko-KR') + '만원';
+    }
+    return n.toLocaleString('ko-KR') + '원';
+  }
+
+  // 1. 좌측 물건 리스트 패널 접기/펼치기(토글) 및 localStorage 상태 유지
+  function applySidebarState(collapsed) {
+    const layout = document.getElementById('workspace-layout');
+    const toggleBtn = document.getElementById('sidebar-toggle-btn');
+    if (!layout || !toggleBtn) return;
+
+    if (collapsed) {
+      layout.classList.add('sidebar-collapsed');
+      toggleBtn.textContent = '▶ 목록 펼치기';
+      toggleBtn.setAttribute('aria-expanded', 'false');
+    } else {
+      layout.classList.remove('sidebar-collapsed');
+      toggleBtn.textContent = '◀ 목록 접기';
+      toggleBtn.setAttribute('aria-expanded', 'true');
+    }
+  }
+
+  function initSidebarToggle() {
+    const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+    applySidebarState(saved);
+
+    const toggleBtn = document.getElementById('sidebar-toggle-btn');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', function () {
+        const layout = document.getElementById('workspace-layout');
+        const nextCollapsed = !layout.classList.contains('sidebar-collapsed');
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, nextCollapsed ? '1' : '0');
+        applySidebarState(nextCollapsed);
+      });
+    }
+  }
+
+  // 2. 입지 4축 레이더 차트 (Chart.js) 초기화
+  function initLocationRadarChart() {
+    const canvas = document.getElementById('locationRadarChart');
+    if (!canvas || typeof Chart === 'undefined') return;
+
+    if (activeRadarChart) {
+      activeRadarChart.destroy();
+      activeRadarChart = null;
+    }
+
+    const traffic = Number(canvas.dataset.traffic || 75);
+    const education = Number(canvas.dataset.education || 75);
+    const commercial = Number(canvas.dataset.commercial || 75);
+    const roadTerrain = Number(canvas.dataset.roadTerrain || 75);
+
+    activeRadarChart = new Chart(canvas, {
+      type: 'radar',
+      data: {
+        labels: ['교통(역세권)', '학군(초중고)', '상권/편의', '도로/지형'],
+        datasets: [
+          {
+            label: '입지 분석 점수(100점 기준)',
+            data: [traffic, education, commercial, roadTerrain],
+            backgroundColor: 'rgba(37, 99, 235, 0.18)',
+            borderColor: 'rgba(30, 58, 138, 0.9)',
+            pointBackgroundColor: '#2563eb',
+            borderWidth: 2,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          r: {
+            min: 0,
+            max: 100,
+            ticks: { stepSize: 25, display: false },
+            pointLabels: { font: { size: 11, weight: 'bold' } },
+          },
+        },
+        plugins: {
+          legend: { display: false },
+        },
+      },
+    });
+  }
+
+  // 3. 카카오 미니맵 (로드뷰/지적편집도 토글 지원 + API 키 미설정 시 인터랙티브 좌표 미니맵 Fallback)
+  function initKakaoMiniMap() {
+    const mapContainer = document.getElementById('kakao-minimap-canvas');
+    if (!mapContainer) return;
+
+    const lat = parseFloat(mapContainer.dataset.lat || '37.4812');
+    const lng = parseFloat(mapContainer.dataset.lng || '126.9527');
+    const title = mapContainer.dataset.title || '대상 물건';
+
+    if (window.kakao && window.kakao.maps && window.kakao.maps.LatLng) {
+      const center = new window.kakao.maps.LatLng(lat, lng);
+      const map = new window.kakao.maps.Map(mapContainer, { center: center, level: 3 });
+      new window.kakao.maps.Marker({ position: center, map: map, title: title });
+
+      const cadBtn = document.getElementById('toggle-cadastral-btn');
+      let cadastralOn = false;
+      if (cadBtn) {
+        cadBtn.onclick = function () {
+          cadastralOn = !cadastralOn;
+          if (cadastralOn) {
+            map.addOverlayMapTypeId(window.kakao.maps.MapTypeId.USE_DISTRICT);
+            cadBtn.classList.add('btn-primary');
+          } else {
+            map.removeOverlayMapTypeId(window.kakao.maps.MapTypeId.USE_DISTRICT);
+            cadBtn.classList.remove('btn-primary');
+          }
+        };
+      }
+    }
+  }
+
+  // 4. 실시간 입찰가 기준 연 수익률(ROI / Cap Rate) 자동 계산기
+  function recalculateRoi() {
+    const box = document.getElementById('roi-simulator-root');
+    if (!box) return;
+
+    const bidInput = document.getElementById('sim-bid-price-input');
+    const bidPrice = Number((bidInput ? bidInput.value : '0').replace(/,/g, '')) || 0;
+
+    const assumedEl = document.getElementById('dividend-assumed-hidden');
+    const assumedDeposit = Number(assumedEl ? assumedEl.dataset.assumed : (box.dataset.initialAssumed || 0)) || 0;
+
+    const ltvPct = parseFloat(document.getElementById('roi-ltv-pct')?.value || '70') || 0;
+    const ratePct = parseFloat(document.getElementById('roi-interest-pct')?.value || '4.5') || 0;
+    const taxPct = parseFloat(document.getElementById('roi-tax-pct')?.value || '1.1') || 0;
+    const extraMan = parseFloat(document.getElementById('roi-extra-man')?.value || '800') || 0;
+
+    const oneCnt = Number(box.dataset.oneCnt || 0);
+    const twoCnt = Number(box.dataset.twoCnt || 0);
+    const threeCnt = Number(box.dataset.threeCnt || 0);
+    const commCnt = Number(box.dataset.commCnt || 0);
+
+    const oneDep = (parseFloat(document.getElementById('rent-one-dep')?.value || '0') || 0) * 10000;
+    const oneMon = (parseFloat(document.getElementById('rent-one-mon')?.value || '0') || 0) * 10000;
+    const twoDep = (parseFloat(document.getElementById('rent-two-dep')?.value || '0') || 0) * 10000;
+    const twoMon = (parseFloat(document.getElementById('rent-two-mon')?.value || '0') || 0) * 10000;
+    const threeDep = (parseFloat(document.getElementById('rent-three-dep')?.value || '0') || 0) * 10000;
+    const threeMon = (parseFloat(document.getElementById('rent-three-mon')?.value || '0') || 0) * 10000;
+    const commDep = (parseFloat(document.getElementById('rent-comm-dep')?.value || '0') || 0) * 10000;
+    const commMon = (parseFloat(document.getElementById('rent-comm-mon')?.value || '0') || 0) * 10000;
+
+    const totalDeposit = (oneCnt * oneDep) + (twoCnt * twoDep) + (threeCnt * threeDep) + (commCnt * commDep);
+    const totalMonthlyRent = (oneCnt * oneMon) + (twoCnt * twoMon) + (threeCnt * threeMon) + (commCnt * commMon);
+
+    const acqTax = Math.round(bidPrice * (taxPct / 100.0));
+    const extraCost = Math.round(extraMan * 10000);
+    const totalCost = bidPrice + assumedDeposit + acqTax + extraCost;
+    const loanAmount = Math.round(bidPrice * (Math.min(90, Math.max(0, ltvPct)) / 100.0));
+    const monthlyInterest = Math.round((loanAmount * (ratePct / 100.0)) / 12.0);
+
+    const netEquity = totalCost - loanAmount - totalDeposit;
+    const effectiveEquity = Math.max(10000000, netEquity);
+    const monthlyNetCashflow = totalMonthlyRent - monthlyInterest;
+    const annualNetIncome = monthlyNetCashflow * 12;
+    const roiPct = bidPrice > 0 ? ((annualNetIncome / effectiveEquity) * 100.0).toFixed(2) : '0.00';
+
+    const capDenom = Math.max(1, bidPrice + assumedDeposit - totalDeposit);
+    const capRatePct = bidPrice > 0 ? (((totalMonthlyRent * 12) / capDenom) * 100.0).toFixed(2) : '0.00';
+
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+
+    setTxt('out-net-equity', formatKoreanWon(netEquity));
+    setTxt('out-loan-amount', formatKoreanWon(loanAmount) + ' (월이자 ' + formatKoreanWon(monthlyInterest) + ')');
+    setTxt('out-assumed-deposit', formatKoreanWon(assumedDeposit));
+    setTxt('out-rental-sum', '보증금 ' + formatKoreanWon(totalDeposit) + ' / 월세 ' + formatKoreanWon(totalMonthlyRent));
+    setTxt('out-monthly-cashflow', formatKoreanWon(monthlyNetCashflow));
+    setTxt('out-roi-pct', roiPct + '%');
+    setTxt('out-cap-rate-pct', 'Cap Rate ' + capRatePct + '% | 연 순수익 ' + formatKoreanWon(annualNetIncome));
+  }
+
+  // 5. 등기부 PDF 드래그 앤 드롭 이벤트 바인딩
+  function initRegistryDropzone() {
+    const dropzone = document.getElementById('registry-pdf-dropzone');
+    const fileInput = document.getElementById('registry-pdf-input');
+    const form = document.getElementById('registry-upload-form');
+    if (!dropzone || !fileInput || !form) return;
+
+    dropzone.onclick = function (e) {
+      if (e.target !== fileInput) fileInput.click();
+    };
+
+    dropzone.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+
+    dropzone.addEventListener('dragleave', function () {
+      dropzone.classList.remove('dragover');
+    });
+
+    dropzone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        fileInput.files = e.dataTransfer.files;
+        if (window.htmx) {
+          window.htmx.trigger(form, 'submit');
+        } else {
+          form.submit();
+        }
+      }
+    });
+
+    fileInput.addEventListener('change', function () {
+      if (fileInput.files && fileInput.files.length > 0) {
+        if (window.htmx) {
+          window.htmx.trigger(form, 'submit');
+        } else {
+          form.submit();
+        }
+      }
+    });
+  }
+
+  function bindSimulatorInputs() {
+    document.querySelectorAll('.roi-live-input').forEach(function (inp) {
+      inp.removeEventListener('input', recalculateRoi);
+      inp.addEventListener('input', recalculateRoi);
+    });
+
+    // 입찰가 빠른 조절 버튼 (+1,000만 / -1,000만 / 최저가 리셋)
+    document.querySelectorAll('[data-bid-step]').forEach(function (btn) {
+      btn.onclick = function () {
+        const bidInput = document.getElementById('sim-bid-price-input');
+        if (!bidInput) return;
+        const step = Number(btn.dataset.bidStep);
+        if (step === 0) {
+          bidInput.value = btn.dataset.minPrice;
+        } else {
+          const cur = Number(bidInput.value.replace(/,/g, '')) || 0;
+          bidInput.value = Math.max(0, cur + step);
+        }
+        bidInput.dispatchEvent(new Event('input', { bubbles: true }));
+        bidInput.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+    });
+
+    // 등기부 업로드 폼에 현재 입찰가 동기화
+    const bidInput = document.getElementById('sim-bid-price-input');
+    const hiddenUploadBid = document.getElementById('upload-form-bid-hidden');
+    if (bidInput && hiddenUploadBid) {
+      bidInput.addEventListener('input', function () {
+        hiddenUploadBid.value = bidInput.value;
+      });
+    }
+  }
+
+  function initReportComponents() {
+    initLocationRadarChart();
+    initKakaoMiniMap();
+    initRegistryDropzone();
+    bindSimulatorInputs();
+    recalculateRoi();
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    initSidebarToggle();
+    initReportComponents();
+
+    // 좌측 리스트 카드 클릭 시 active 스타일 전환
+    document.body.addEventListener('click', function (e) {
+      const card = e.target.closest('.case-card-item');
+      if (card) {
+        document.querySelectorAll('.case-card-item.active').forEach(function (el) {
+          el.classList.remove('active');
+        });
+        card.classList.add('active');
+      }
+    });
+
+    // HTMX 비동기 부분 렌더링 후 차트·드롭존·수익률 계산기 재초기화
+    document.body.addEventListener('htmx:afterSwap', function (evt) {
+      const targetId = evt.detail && evt.detail.target ? evt.detail.target.id : '';
+      if (targetId === 'report-detail-container') {
+        initReportComponents();
+      } else if (targetId === 'dividend-result-container' || targetId === 'registry-and-dividend-wrapper') {
+        initRegistryDropzone();
+        recalculateRoi();
+      }
+    });
+  });
+})();
