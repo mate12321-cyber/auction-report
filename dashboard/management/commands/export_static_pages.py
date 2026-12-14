@@ -297,9 +297,9 @@ class Command(BaseCommand):
         '<div class="stat-card"><div class="stat-label">매수인 추가 인수보증금 합계</div><div class="stat-val" style="color:' + (totalAssumed > 0 ? '#b91c1c' : '#047857') + ';">' + (totalAssumed > 0 ? comma(totalAssumed) + '원 (인수 주의)' : '0원 (추가 인수 없음)') + '</div><div class="stat-sub">실질 취득원가(입찰+인수): ' + eok2(bidPrice + totalAssumed) + '</div></div>' +
         '<div class="stat-card"><div class="stat-label">배당 수령 / 미수령 권리자</div><div class="stat-val">수령 ' + recCnt + '명 / 미배당 ' + unpCnt + '명</div><div class="stat-sub">채무자(소유자) 잉여배당금: ' + comma(remaining) + '원</div></div>' +
       '</div>' +
-      '<table class="report-table"><thead><tr><th>구분</th><th>권리자 / 임차인</th><th>권리종류 (우선순위 기준일)</th><th>적용 배당단계</th><th class="num">청구/보증금액</th><th class="num">배당 수령액 (받는 금액)</th><th class="num">미배당액 (못 받는 금액)</th><th>소멸 / 매수인 인수</th></tr></thead><tbody>' +
+      '<div class="table-responsive"><table class="report-table"><thead><tr><th>구분</th><th>권리자 / 임차인</th><th>권리종류 (우선순위 기준일)</th><th>적용 배당단계</th><th class="num">청구/보증금액</th><th class="num">배당 수령액 (받는 금액)</th><th class="num">미배당액 (못 받는 금액)</th><th>소멸 / 매수인 인수</th></tr></thead><tbody>' +
       (rowsHtml || '<tr><td colspan="8" style="text-align:center;color:#64748b;">등록된 배당 참여 임차인 또는 등기 채권자가 없습니다.</td></tr>') +
-      '</tbody></table>';
+      '</tbody></table></div>';
 
     // ROI 계산기도 인수금 변경에 맞춰 즉시 트리거
     const ltvInp = document.getElementById('roi-ltv-pct');

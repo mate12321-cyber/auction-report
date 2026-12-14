@@ -3,16 +3,16 @@
 <article class="report-sheet">
   <!-- 보고서 최상단 타이틀 배너 -->
   <header class="report-banner">
-    <div>
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+    <div class="report-banner-main">
+      <div class="banner-badges-row">
         <span class="badge badge-info">서울중앙지방법원 (경매1계)</span>
         <span class="badge badge-info">2026타경620205 (물건 1)</span>
         <span class="badge badge-info">아파트</span>
         <span class="badge badge-warn">매각기일: 2026-12-17 (유찰 1회)</span>
-        <button type="button" class="btn no-print" onclick="window.print()" style="margin-left:6px;">🖨 A4 보고서 인쇄/PDF</button>
+        <button type="button" class="btn no-print print-action-btn" onclick="window.print()">🖨 A4 보고서 인쇄/PDF</button>
       </div>
       <h2>서울특별시 관악구 봉천로 180, 104동 1502호 (관악구 센트럴푸르지오 104동 1502호)</h2>
-      <div style="color:#475569; font-size:12.5px;">
+      <div class="banner-sub-meta">
         지번: 서울특별시 관악구 봉천동 510 104동 1502호 | 법정동코드: <code>11620</code> |
         대지 <strong>41.2㎡ (12.46평)</strong> ·
         건물 <strong>84.96㎡ (25.7평)</strong>
@@ -32,7 +32,7 @@
   <section class="report-section">
     <div class="section-header">
       <h3>1. 권리분석 · 매각물건명세서 핵심 경고 요약</h3>
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <div class="section-badges">
         
           <span class="badge badge-safe">매수인 인수권리: 없음 (소멸기준 이후 클린)</span>
         
@@ -56,44 +56,46 @@
     </div>
 
     <div class="grid-2col" style="align-items:start;">
-      <div>
+      <div style="min-width:0;">
         <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">
           임차인 현황표 (말소기준권리일: <strong>2021-03-22</strong> / 배당요구종기: 2026-10-30)
         </div>
-        <table class="report-table">
-          <thead>
-            <tr>
-              <th>임차인</th>
-              <th>점유부분</th>
-              <th>전입일 / 확정일</th>
-              <th>배당요구일</th>
-              <th class="num">보증금 (월세)</th>
-              <th>대항력</th>
-            </tr>
-          </thead>
-          <tbody>
-            
-            <tr>
-              <td colspan="6" style="text-align:center; color:#64748b;">신고된 임차인이 없습니다 (소유자/채무자 점유 추정).</td>
-            </tr>
-            
-          </tbody>
-        </table>
+        <div class="table-responsive">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>임차인</th>
+                <th>점유부분</th>
+                <th>전입일 / 확정일</th>
+                <th>배당요구일</th>
+                <th class="num">보증금 (월세)</th>
+                <th>대항력</th>
+              </tr>
+            </thead>
+            <tbody>
+              
+              <tr>
+                <td colspan="6" style="text-align:center; color:#64748b;">신고된 임차인이 없습니다 (소유자/채무자 점유 추정).</td>
+              </tr>
+              
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <!-- 인터넷등기소 등기부등본 PDF 드래그 앤 드롭 업로더 (hx-post) -->
-      <div class="no-print">
+      <div class="no-print" style="min-width:0;">
         <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">인터넷등기소 등기부등본 PDF 자동 파싱 업로더</div>
         <form id="registry-upload-form"
               data-static-upload-case="2"
               hx-target="#registry-and-dividend-wrapper"
               hx-swap="innerHTML"
               hx-encoding="multipart/form-data">
-          <input type="hidden" name="csrfmiddlewaretoken" value="pXfoz8LKsyQt5eDbY2X7JiAPtves1ELDMcj5wX0uP8ItHVhIXyLSpMFIYBh3BSsl">
+          <input type="hidden" name="csrfmiddlewaretoken" value="gEv8mjYx2kXaIwUUF2tKc97E0XMqpzYXTrAGUy8nFl1jTKkZ5PkAaYSBL7jw8kOl">
           <input type="hidden" name="format" value="html">
           <input type="hidden" name="bid_price" id="upload-form-bid-hidden" value="760000000">
           <div id="registry-pdf-dropzone" class="pdf-dropzone">
-            <div style="font-weight:700; color:#1e3a8a; margin-bottom:4px;">📄 등기부등본 PDF 드래그 앤 드롭 (또는 클릭하여 선택)</div>
+            <div style="font-weight:700; color:#1e3a8a; margin-bottom:4px;">📄 등기부등본 PDF 터치 업로드 / 드래그 앤 드롭</div>
             <div style="font-size:11.5px; color:#64748b;">
               PyMuPDF 엔진이 갑구·을구(접수일·권리종류·채권최고액)를 즉시 추출하여 하단 배당 시뮬레이터에 자동 반영합니다.
             </div>
@@ -147,52 +149,54 @@
     </div>
 
     
-    <table class="report-table">
-      <thead>
-        <tr>
-          <th>인근 실거래 비교 사례</th>
-          <th>계약일자</th>
-          <th>본건과의 거리</th>
-          <th>면적(㎡)</th>
-          <th class="num">실거래 매매금액</th>
-        </tr>
-      </thead>
-      <tbody>
-        
-        <tr>
-          <td>인근 동/단지 A</td>
-          <td>2026-10-15 (2개월 전)</td>
-          <td>반경 110m</td>
-          <td>84.96㎡</td>
-          <td class="num"><strong>912,000,000원 (9.12억)</strong></td>
-        </tr>
-        
-        <tr>
-          <td>인근 동/단지 B</td>
-          <td>2026-07-17 (5개월 전)</td>
-          <td>반경 180m</td>
-          <td>84.96㎡</td>
-          <td class="num"><strong>960,000,000원 (9.60억)</strong></td>
-        </tr>
-        
-        <tr>
-          <td>인근 동/단지 C</td>
-          <td>2026-04-18 (8개월 전)</td>
-          <td>반경 240m</td>
-          <td>84.96㎡</td>
-          <td class="num"><strong>912,000,000원 (9.12억)</strong></td>
-        </tr>
-        
-        <tr>
-          <td>인근 동/단지 D</td>
-          <td>2026-01-18 (11개월 전)</td>
-          <td>반경 290m</td>
-          <td>84.96㎡</td>
-          <td class="num"><strong>988,000,000원 (9.88억)</strong></td>
-        </tr>
-        
-      </tbody>
-    </table>
+    <div class="table-responsive">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>인근 실거래 비교 사례</th>
+            <th>계약일자</th>
+            <th>본건과의 거리</th>
+            <th>면적(㎡)</th>
+            <th class="num">실거래 매매금액</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td>인근 동/단지 A</td>
+            <td>2026-10-15 (2개월 전)</td>
+            <td>반경 110m</td>
+            <td>84.96㎡</td>
+            <td class="num"><strong>912,000,000원 (9.12억)</strong></td>
+          </tr>
+          
+          <tr>
+            <td>인근 동/단지 B</td>
+            <td>2026-07-17 (5개월 전)</td>
+            <td>반경 180m</td>
+            <td>84.96㎡</td>
+            <td class="num"><strong>960,000,000원 (9.60억)</strong></td>
+          </tr>
+          
+          <tr>
+            <td>인근 동/단지 C</td>
+            <td>2026-04-18 (8개월 전)</td>
+            <td>반경 240m</td>
+            <td>84.96㎡</td>
+            <td class="num"><strong>912,000,000원 (9.12억)</strong></td>
+          </tr>
+          
+          <tr>
+            <td>인근 동/단지 D</td>
+            <td>2026-01-18 (11개월 전)</td>
+            <td>반경 290m</td>
+            <td>84.96㎡</td>
+            <td class="num"><strong>988,000,000원 (9.88억)</strong></td>
+          </tr>
+          
+        </tbody>
+      </table>
+    </div>
     
   </section>
 
@@ -232,7 +236,7 @@
     </div>
 
     <!-- 시장, 마트, 학교, 버스정류장 인접 태그 -->
-    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
+    <div class="poi-badge-strip">
       
         <span class="badge badge-info">📍 역세권(서울대입구역 도보 4분)</span>
       
@@ -271,7 +275,7 @@
           </div>
           
         </div>
-        <div class="no-print" style="padding:10px 14px; background:rgba(255,255,255,0.92); border-top:1px solid #cbd5e1; display:flex; gap:8px; flex-wrap:wrap;">
+        <div class="no-print minimap-action-bar">
           <button type="button" id="toggle-cadastral-btn" class="btn">지적편집도 오버레이</button>
           <a class="btn btn-primary" target="_blank" rel="noopener"
              href="https://map.kakao.com/link/map/관악구 센트럴푸르지오 104동 1502호,37.48,126.9551">카카오맵 지적도 열기 ↗</a>
@@ -282,7 +286,7 @@
 
       <!-- 입지 4축 레이더 차트 (Chart.js) -->
       <div class="radar-box">
-        <div style="font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">
+        <div class="radar-caption">
           4축 입지 밸런스 (교통 95 · 학군 84 · 상권 85 · 도로/지형 100)
         </div>
         <div style="width:100%; height:180px;">
@@ -331,28 +335,30 @@
       </div>
     </div>
 
-    <table class="report-table">
-      <thead>
-        <tr>
-          <th>호실명</th>
-          <th>해당 층</th>
-          <th>방 타입 구분</th>
-          <th class="num">전용/호실 면적 (㎡)</th>
-          <th class="num">환산 면적 (평, 3.3058㎡ 기준)</th>
-        </tr>
-      </thead>
-      <tbody>
-        
-        <tr>
-          <td><strong>502호</strong></td>
-          <td>15층</td>
-          <td><span class="badge badge-info">쓰리룸</span></td>
-          <td class="num">84.96 ㎡</td>
-          <td class="num"><strong>25.7 평</strong></td>
-        </tr>
-        
-      </tbody>
-    </table>
+    <div class="table-responsive">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>호실명</th>
+            <th>해당 층</th>
+            <th>방 타입 구분</th>
+            <th class="num">전용/호실 면적 (㎡)</th>
+            <th class="num">환산 면적 (평, 3.3058㎡ 기준)</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td><strong>502호</strong></td>
+            <td>15층</td>
+            <td><span class="badge badge-info">쓰리룸</span></td>
+            <td class="num">84.96 ㎡</td>
+            <td class="num"><strong>25.7 평</strong></td>
+          </tr>
+          
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <!-- [섹션 5] 인터랙티브 예상 입찰가 연동 배당 & 연 수익률(ROI/Cap Rate) 시뮬레이터 -->
@@ -369,24 +375,23 @@
     </div>
 
     <div class="sim-control-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <label for="sim-bid-price-input" style="font-weight:800; color:#1e3a8a;">💰 예상 입찰금액(원):</label>
-          <input type="number"
-                 id="sim-bid-price-input"
-                 name="bid_price"
-                 class="roi-live-input"
-                 value="760000000"
-                 step="5000000"
-                 style="padding:7px 10px; border:2px solid #2563eb; border-radius:6px; font-size:15px; font-weight:800; width:210px;"
-                 data-static-case-id="2"
-                 hx-trigger="input changed delay:220ms, change"
-                 hx-target="#dividend-result-container"
-                 hx-swap="innerHTML">
-          <button type="button" class="btn no-print" data-bid-step="-10000000">-1,000만</button>
-          <button type="button" class="btn no-print" data-bid-step="10000000">+1,000만</button>
-          <button type="button" class="btn no-print" data-bid-step="50000000">+5,000만</button>
-          <button type="button" class="btn no-print" data-bid-step="0" data-min-price="760000000">최저가 초기화</button>
+      <div class="bid-control-row">
+        <label for="sim-bid-price-input" class="bid-control-label">💰 예상 입찰금액(원):</label>
+        <input type="number"
+               id="sim-bid-price-input"
+               name="bid_price"
+               class="roi-live-input bid-price-input"
+               value="760000000"
+               step="5000000"
+               data-static-case-id="2"
+               hx-trigger="input changed delay:220ms, change"
+               hx-target="#dividend-result-container"
+               hx-swap="innerHTML">
+        <div class="bid-step-buttons no-print">
+          <button type="button" class="btn" data-bid-step="-10000000">-1,000만</button>
+          <button type="button" class="btn" data-bid-step="10000000">+1,000만</button>
+          <button type="button" class="btn" data-bid-step="50000000">+5,000만</button>
+          <button type="button" class="btn" data-bid-step="0" data-min-price="760000000">최저가 초기화</button>
         </div>
       </div>
 
@@ -473,69 +478,71 @@
   <div style="font-weight:700; font-size:12.5px; margin-bottom:6px; color:#334155;">
     등기부 권리 내역 (말소기준권리: 2021-03-22 2021.03.22 근저당권(주식회사하나은행))
   </div>
-  <table class="report-table">
-    <thead>
-      <tr>
-        <th>구분</th>
-        <th>접수일자</th>
-        <th>권리종류</th>
-        <th>권리자</th>
-        <th class="num">채권최고액/청구액</th>
-        <th>말소/인수 판정</th>
-      </tr>
-    </thead>
-    <tbody>
-      
-      <tr>
-        <td>갑구</td>
-        <td>2020-08-15</td>
-        <td>
-          <strong>소유권이전</strong>
-          
-        </td>
-        <td>김*훈</td>
-        <td class="num">-</td>
-        <td>
-          
-            <span class="badge badge-safe">소멸</span>
-          
-        </td>
-      </tr>
-      
-      <tr>
-        <td>을구</td>
-        <td>2021-03-22</td>
-        <td>
-          <strong>근저당권</strong>
-          <span class="badge badge-info">말소기준</span>
-        </td>
-        <td>주식회사하나은행</td>
-        <td class="num">624,000,000원</td>
-        <td>
-          
-            <span class="badge badge-safe">소멸</span>
-          
-        </td>
-      </tr>
-      
-      <tr>
-        <td>갑구</td>
-        <td>2025-09-10</td>
-        <td>
-          <strong>임의경매개시결정</strong>
-          
-        </td>
-        <td>주식회사하나은행</td>
-        <td class="num">520,000,000원</td>
-        <td>
-          
-            <span class="badge badge-safe">소멸</span>
-          
-        </td>
-      </tr>
-      
-    </tbody>
-  </table>
+  <div class="table-responsive">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>구분</th>
+          <th>접수일자</th>
+          <th>권리종류</th>
+          <th>권리자</th>
+          <th class="num">채권최고액/청구액</th>
+          <th>말소/인수 판정</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <td>갑구</td>
+          <td>2020-08-15</td>
+          <td>
+            <strong>소유권이전</strong>
+            
+          </td>
+          <td>김*훈</td>
+          <td class="num">-</td>
+          <td>
+            
+              <span class="badge badge-safe">소멸</span>
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>을구</td>
+          <td>2021-03-22</td>
+          <td>
+            <strong>근저당권</strong>
+            <span class="badge badge-info">말소기준</span>
+          </td>
+          <td>주식회사하나은행</td>
+          <td class="num">624,000,000원</td>
+          <td>
+            
+              <span class="badge badge-safe">소멸</span>
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>갑구</td>
+          <td>2025-09-10</td>
+          <td>
+            <strong>임의경매개시결정</strong>
+            
+          </td>
+          <td>주식회사하나은행</td>
+          <td class="num">520,000,000원</td>
+          <td>
+            
+              <span class="badge badge-safe">소멸</span>
+            
+          </td>
+        </tr>
+        
+      </tbody>
+    </table>
+  </div>
 </div>
 
 <div id="dividend-result-container">
@@ -564,40 +571,42 @@
   </div>
 </div>
 
-<table class="report-table">
-  <thead>
-    <tr>
-      <th>구분</th>
-      <th>권리자 / 임차인</th>
-      <th>권리종류 (우선순위 기준일)</th>
-      <th>적용 배당단계</th>
-      <th class="num">청구/보증금액</th>
-      <th class="num">배당 수령액 (받는 금액)</th>
-      <th class="num">미배당액 (못 받는 금액)</th>
-      <th>소멸 / 매수인 인수</th>
-    </tr>
-  </thead>
-  <tbody>
-    
-    <tr>
-      <td>등기권리자</td>
-      <td><strong>주식회사하나은행</strong></td>
-      <td>근저당권 <span style="color:#64748b;font-size:11.5px;">(2021-03-22)</span></td>
-      <td>3순위 확정일/접수일순</td>
-      <td class="num">624,000,000원</td>
-      <td class="num" style="font-weight:700; color:#1d4ed8;">624,000,000원</td>
-      <td class="num" style="color:#64748b;">
-        0원
-      </td>
-      <td>
-        
-          <span class="badge badge-safe">전액배당·소멸</span>
-        
-      </td>
-    </tr>
-    
-  </tbody>
-</table>
+<div class="table-responsive">
+  <table class="report-table">
+    <thead>
+      <tr>
+        <th>구분</th>
+        <th>권리자 / 임차인</th>
+        <th>권리종류 (우선순위 기준일)</th>
+        <th>적용 배당단계</th>
+        <th class="num">청구/보증금액</th>
+        <th class="num">배당 수령액 (받는 금액)</th>
+        <th class="num">미배당액 (못 받는 금액)</th>
+        <th>소멸 / 매수인 인수</th>
+      </tr>
+    </thead>
+    <tbody>
+      
+      <tr>
+        <td>등기권리자</td>
+        <td><strong>주식회사하나은행</strong></td>
+        <td>근저당권 <span style="color:#64748b;font-size:11.5px;">(2021-03-22)</span></td>
+        <td>3순위 확정일/접수일순</td>
+        <td class="num">624,000,000원</td>
+        <td class="num" style="font-weight:700; color:#1d4ed8;">624,000,000원</td>
+        <td class="num" style="color:#64748b;">
+          0원
+        </td>
+        <td>
+          
+            <span class="badge badge-safe">전액배당·소멸</span>
+          
+        </td>
+      </tr>
+      
+    </tbody>
+  </table>
+</div>
 
 </div>
 
@@ -612,44 +621,46 @@
     </div>
 
     <div class="grid-2col">
-      <div>
+      <div style="min-width:0;">
         <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">본 사건 회차별 매각기일 타임라인</div>
-        <table class="report-table">
-          <thead>
-            <tr>
-              <th>회차</th>
-              <th>매각기일</th>
-              <th class="num">최저매각가격</th>
-              <th>진행결과</th>
-            </tr>
-          </thead>
-          <tbody>
-            
-            <tr>
-              <td>1회차</td>
-              <td>2026-11-16</td>
-              <td class="num">950,000,000원</td>
-              <td>
-                <strong>유찰</strong>
-                
-              </td>
-            </tr>
-            
-            <tr>
-              <td>2회차</td>
-              <td>2026-12-17</td>
-              <td class="num">760,000,000원</td>
-              <td>
-                <strong>진행예정</strong>
-                
-              </td>
-            </tr>
-            
-          </tbody>
-        </table>
+        <div class="table-responsive">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>회차</th>
+                <th>매각기일</th>
+                <th class="num">최저매각가격</th>
+                <th>진행결과</th>
+              </tr>
+            </thead>
+            <tbody>
+              
+              <tr>
+                <td>1회차</td>
+                <td>2026-11-16</td>
+                <td class="num">950,000,000원</td>
+                <td>
+                  <strong>유찰</strong>
+                  
+                </td>
+              </tr>
+              
+              <tr>
+                <td>2회차</td>
+                <td>2026-12-17</td>
+                <td class="num">760,000,000원</td>
+                <td>
+                  <strong>진행예정</strong>
+                  
+                </td>
+              </tr>
+              
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <div>
+      <div style="min-width:0;">
         <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">동일 주소지 과거 경매 누적 히스토리 & 최근 접수 문건</div>
         
           <div style="font-size:12px; color:#64748b; margin-bottom:10px;">동일 주소지의 과거 경매 낙찰/취하 이력이 없습니다.</div>

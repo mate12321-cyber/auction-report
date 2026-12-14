@@ -9,43 +9,45 @@
   <div style="font-weight:700; font-size:12.5px; margin-bottom:6px; color:#334155;">
     등기부 권리 내역 (말소기준권리: {{ case.earliest_right_date|date:"Y-m-d"|default:"미상" }} {{ case.earliest_right_desc }})
   </div>
-  <table class="report-table">
-    <thead>
-      <tr>
-        <th>구분</th>
-        <th>접수일자</th>
-        <th>권리종류</th>
-        <th>권리자</th>
-        <th class="num">채권최고액/청구액</th>
-        <th>말소/인수 판정</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for rec in registry_records %}
-      <tr>
-        <td>{{ rec.get_section_display|slice:":2" }}</td>
-        <td>{{ rec.receipt_date|date:"Y-m-d"|default:"-" }}</td>
-        <td>
-          <strong>{{ rec.right_type }}</strong>
-          {% if rec.is_base_right %}<span class="badge badge-info">말소기준</span>{% endif %}
-        </td>
-        <td>{{ rec.holder }}</td>
-        <td class="num">{% if rec.claim_amount > 0 %}{{ rec.claim_amount|intcomma }}원{% else %}-{% endif %}</td>
-        <td>
-          {% if rec.is_extinguished %}
-            <span class="badge badge-safe">소멸</span>
-          {% else %}
-            <span class="badge badge-danger">인수 주의</span>
-          {% endif %}
-        </td>
-      </tr>
-      {% empty %}
-      <tr>
-        <td colspan="6" style="text-align:center; color:#64748b;">등기부등본 PDF를 업로드하면 갑구/을구 내역이 자동 분석됩니다.</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="table-responsive">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>구분</th>
+          <th>접수일자</th>
+          <th>권리종류</th>
+          <th>권리자</th>
+          <th class="num">채권최고액/청구액</th>
+          <th>말소/인수 판정</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rec in registry_records %}
+        <tr>
+          <td>{{ rec.get_section_display|slice:":2" }}</td>
+          <td>{{ rec.receipt_date|date:"Y-m-d"|default:"-" }}</td>
+          <td>
+            <strong>{{ rec.right_type }}</strong>
+            {% if rec.is_base_right %}<span class="badge badge-info">말소기준</span>{% endif %}
+          </td>
+          <td>{{ rec.holder }}</td>
+          <td class="num">{% if rec.claim_amount > 0 %}{{ rec.claim_amount|intcomma }}원{% else %}-{% endif %}</td>
+          <td>
+            {% if rec.is_extinguished %}
+              <span class="badge badge-safe">소멸</span>
+            {% else %}
+              <span class="badge badge-danger">인수 주의</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6" style="text-align:center; color:#64748b;">등기부등본 PDF를 업로드하면 갑구/을구 내역이 자동 분석됩니다.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 
 <div id="dividend-result-container">

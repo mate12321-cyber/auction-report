@@ -3,16 +3,16 @@
 <article class="report-sheet">
   <!-- 보고서 최상단 타이틀 배너 -->
   <header class="report-banner">
-    <div>
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+    <div class="report-banner-main">
+      <div class="banner-badges-row">
         <span class="badge badge-info">{{ case.region.court_name }} ({{ case.court_dept }})</span>
         <span class="badge badge-info">{{ case.case_no }} (물건 {{ case.item_no }})</span>
         <span class="badge badge-info">{{ case.get_category_display }}</span>
         <span class="badge badge-warn">매각기일: {{ case.next_auction_date|date:"Y-m-d" }} (유찰 {{ case.fail_count }}회)</span>
-        <button type="button" class="btn no-print" onclick="window.print()" style="margin-left:6px;">🖨 A4 보고서 인쇄/PDF</button>
+        <button type="button" class="btn no-print print-action-btn" onclick="window.print()">🖨 A4 보고서 인쇄/PDF</button>
       </div>
       <h2>{{ prop.road_addr }} {% if prop.bldg_name %}({{ prop.bldg_name }}){% endif %}</h2>
-      <div style="color:#475569; font-size:12.5px;">
+      <div class="banner-sub-meta">
         지번: {{ prop.jibun_addr }} | 법정동코드: <code>{{ prop.lawd_cd }}</code> |
         대지 <strong>{{ prop.land_area_m2 }}㎡ ({{ prop.land_area_pyeong }}평)</strong> ·
         건물 <strong>{{ prop.bldg_area_m2 }}㎡ ({{ prop.bldg_area_pyeong }}평)</strong>
@@ -32,7 +32,7 @@
   <section class="report-section">
     <div class="section-header">
       <h3>1. 권리분석 · 매각물건명세서 핵심 경고 요약</h3>
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <div class="section-badges">
         {% if case.has_assumed_right %}
           <span class="badge badge-danger">매수인 인수권리: 있음 (추정 인수금 {{ case.assumed_deposit|intcomma }}원)</span>
         {% else %}
@@ -66,51 +66,53 @@
     </div>
 
     <div class="grid-2col" style="align-items:start;">
-      <div>
+      <div style="min-width:0;">
         <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">
           임차인 현황표 (말소기준권리일: <strong>{{ case.earliest_right_date|date:"Y-m-d"|default:"미상" }}</strong> / 배당요구종기: {{ case.dividend_req_deadline|date:"Y-m-d"|default:"-" }})
         </div>
-        <table class="report-table">
-          <thead>
-            <tr>
-              <th>임차인</th>
-              <th>점유부분</th>
-              <th>전입일 / 확정일</th>
-              <th>배당요구일</th>
-              <th class="num">보증금 (월세)</th>
-              <th>대항력</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for t in tenants %}
-            <tr>
-              <td><strong>{{ t.name }}</strong></td>
-              <td>{{ t.occupied_part }} ({{ t.usage }})</td>
-              <td>{{ t.move_in_date|date:"Y-m-d"|default:"-" }}<br><span style="color:#64748b;font-size:11px;">확정: {{ t.fixed_date|date:"Y-m-d"|default:"-" }}</span></td>
-              <td>{{ t.dividend_req_date|date:"Y-m-d"|default:"미신청" }}</td>
-              <td class="num">
-                {{ t.deposit|manwon_format }}
-                {% if t.monthly_rent > 0 %}<br><span style="color:#64748b;font-size:11px;">(월 {{ t.monthly_rent|manwon_format }})</span>{% endif %}
-              </td>
-              <td>
-                {% if t.is_senior %}
-                  <span class="badge badge-danger">선순위</span>
-                {% else %}
-                  <span class="badge badge-safe">후순위</span>
-                {% endif %}
-              </td>
-            </tr>
-            {% empty %}
-            <tr>
-              <td colspan="6" style="text-align:center; color:#64748b;">신고된 임차인이 없습니다 (소유자/채무자 점유 추정).</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+        <div class="table-responsive">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>임차인</th>
+                <th>점유부분</th>
+                <th>전입일 / 확정일</th>
+                <th>배당요구일</th>
+                <th class="num">보증금 (월세)</th>
+                <th>대항력</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in tenants %}
+              <tr>
+                <td><strong>{{ t.name }}</strong></td>
+                <td>{{ t.occupied_part }} ({{ t.usage }})</td>
+                <td>{{ t.move_in_date|date:"Y-m-d"|default:"-" }}<br><span style="color:#64748b;font-size:11px;">확정: {{ t.fixed_date|date:"Y-m-d"|default:"-" }}</span></td>
+                <td>{{ t.dividend_req_date|date:"Y-m-d"|default:"미신청" }}</td>
+                <td class="num">
+                  {{ t.deposit|manwon_format }}
+                  {% if t.monthly_rent > 0 %}<br><span style="color:#64748b;font-size:11px;">(월 {{ t.monthly_rent|manwon_format }})</span>{% endif %}
+                </td>
+                <td>
+                  {% if t.is_senior %}
+                    <span class="badge badge-danger">선순위</span>
+                  {% else %}
+                    <span class="badge badge-safe">후순위</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="6" style="text-align:center; color:#64748b;">신고된 임차인이 없습니다 (소유자/채무자 점유 추정).</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <!-- 인터넷등기소 등기부등본 PDF 드래그 앤 드롭 업로더 (hx-post) -->
-      <div class="no-print">
+      <div class="no-print" style="min-width:0;">
         <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">인터넷등기소 등기부등본 PDF 자동 파싱 업로더</div>
         <form id="registry-upload-form"
               hx-post="{% url 'analysis:upload_registry_pdf' case.id %}"
@@ -121,7 +123,7 @@
           <input type="hidden" name="format" value="html">
           <input type="hidden" name="bid_price" id="upload-form-bid-hidden" value="{{ case.min_price }}">
           <div id="registry-pdf-dropzone" class="pdf-dropzone">
-            <div style="font-weight:700; color:#1e3a8a; margin-bottom:4px;">📄 등기부등본 PDF 드래그 앤 드롭 (또는 클릭하여 선택)</div>
+            <div style="font-weight:700; color:#1e3a8a; margin-bottom:4px;">📄 등기부등본 PDF 터치 업로드 / 드래그 앤 드롭</div>
             <div style="font-size:11.5px; color:#64748b;">
               PyMuPDF 엔진이 갑구·을구(접수일·권리종류·채권최고액)를 즉시 추출하여 하단 배당 시뮬레이터에 자동 반영합니다.
             </div>
@@ -175,28 +177,30 @@
     </div>
 
     {% if market_sale and market_sale.recent_samples %}
-    <table class="report-table">
-      <thead>
-        <tr>
-          <th>인근 실거래 비교 사례</th>
-          <th>계약일자</th>
-          <th>본건과의 거리</th>
-          <th>면적(㎡)</th>
-          <th class="num">실거래 매매금액</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for tx in market_sale.recent_samples %}
-        <tr>
-          <td>{{ tx.name }}</td>
-          <td>{{ tx.deal_date }} ({{ tx.months_ago }}개월 전)</td>
-          <td>반경 {{ tx.distance_m }}m</td>
-          <td>{{ tx.area_m2 }}㎡</td>
-          <td class="num"><strong>{{ tx.price|intcomma }}원 ({{ tx.price|eok_format:2 }})</strong></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="table-responsive">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>인근 실거래 비교 사례</th>
+            <th>계약일자</th>
+            <th>본건과의 거리</th>
+            <th>면적(㎡)</th>
+            <th class="num">실거래 매매금액</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tx in market_sale.recent_samples %}
+          <tr>
+            <td>{{ tx.name }}</td>
+            <td>{{ tx.deal_date }} ({{ tx.months_ago }}개월 전)</td>
+            <td>반경 {{ tx.distance_m }}m</td>
+            <td>{{ tx.area_m2 }}㎡</td>
+            <td class="num"><strong>{{ tx.price|intcomma }}원 ({{ tx.price|eok_format:2 }})</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
     {% endif %}
   </section>
 
@@ -236,7 +240,7 @@
     </div>
 
     <!-- 시장, 마트, 학교, 버스정류장 인접 태그 -->
-    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
+    <div class="poi-badge-strip">
       {% for tag in prop.poi_summary.tags %}
         <span class="badge badge-info">📍 {{ tag }}</span>
       {% endfor %}
@@ -271,7 +275,7 @@
           </div>
           {% endif %}
         </div>
-        <div class="no-print" style="padding:10px 14px; background:rgba(255,255,255,0.92); border-top:1px solid #cbd5e1; display:flex; gap:8px; flex-wrap:wrap;">
+        <div class="no-print minimap-action-bar">
           <button type="button" id="toggle-cadastral-btn" class="btn">지적편집도 오버레이</button>
           <a class="btn btn-primary" target="_blank" rel="noopener"
              href="https://map.kakao.com/link/map/{{ prop.bldg_name|default:prop.sigungu }},{{ prop.lat }},{{ prop.lng }}">카카오맵 지적도 열기 ↗</a>
@@ -282,7 +286,7 @@
 
       <!-- 입지 4축 레이더 차트 (Chart.js) -->
       <div class="radar-box">
-        <div style="font-size:12px; font-weight:700; color:#334155; margin-bottom:4px;">
+        <div class="radar-caption">
           4축 입지 밸런스 (교통 {{ prop.location_scores.traffic }} · 학군 {{ prop.location_scores.education }} · 상권 {{ prop.location_scores.commercial }} · 도로/지형 {{ prop.location_scores.road_terrain }})
         </div>
         <div style="width:100%; height:180px;">
@@ -331,28 +335,30 @@
       </div>
     </div>
 
-    <table class="report-table">
-      <thead>
-        <tr>
-          <th>호실명</th>
-          <th>해당 층</th>
-          <th>방 타입 구분</th>
-          <th class="num">전용/호실 면적 (㎡)</th>
-          <th class="num">환산 면적 (평, 3.3058㎡ 기준)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for room in prop.room_details %}
-        <tr>
-          <td><strong>{{ room.unit }}</strong></td>
-          <td>{{ room.floor }}</td>
-          <td><span class="badge badge-info">{{ room.room_type }}</span></td>
-          <td class="num">{{ room.area_m2 }} ㎡</td>
-          <td class="num"><strong>{{ room.area_pyeong }} 평</strong></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="table-responsive">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>호실명</th>
+            <th>해당 층</th>
+            <th>방 타입 구분</th>
+            <th class="num">전용/호실 면적 (㎡)</th>
+            <th class="num">환산 면적 (평, 3.3058㎡ 기준)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for room in prop.room_details %}
+          <tr>
+            <td><strong>{{ room.unit }}</strong></td>
+            <td>{{ room.floor }}</td>
+            <td><span class="badge badge-info">{{ room.room_type }}</span></td>
+            <td class="num">{{ room.area_m2 }} ㎡</td>
+            <td class="num"><strong>{{ room.area_pyeong }} 평</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <!-- [섹션 5] 인터랙티브 예상 입찰가 연동 배당 & 연 수익률(ROI/Cap Rate) 시뮬레이터 -->
@@ -369,24 +375,23 @@
     </div>
 
     <div class="sim-control-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <label for="sim-bid-price-input" style="font-weight:800; color:#1e3a8a;">💰 예상 입찰금액(원):</label>
-          <input type="number"
-                 id="sim-bid-price-input"
-                 name="bid_price"
-                 class="roi-live-input"
-                 value="{{ case.min_price }}"
-                 step="5000000"
-                 style="padding:7px 10px; border:2px solid #2563eb; border-radius:6px; font-size:15px; font-weight:800; width:210px;"
-                 hx-get="{% url 'analysis:simulate_dividend' case.id %}?format=html"
-                 hx-trigger="input changed delay:220ms, change"
-                 hx-target="#dividend-result-container"
-                 hx-swap="innerHTML">
-          <button type="button" class="btn no-print" data-bid-step="-10000000">-1,000만</button>
-          <button type="button" class="btn no-print" data-bid-step="10000000">+1,000만</button>
-          <button type="button" class="btn no-print" data-bid-step="50000000">+5,000만</button>
-          <button type="button" class="btn no-print" data-bid-step="0" data-min-price="{{ case.min_price }}">최저가 초기화</button>
+      <div class="bid-control-row">
+        <label for="sim-bid-price-input" class="bid-control-label">💰 예상 입찰금액(원):</label>
+        <input type="number"
+               id="sim-bid-price-input"
+               name="bid_price"
+               class="roi-live-input bid-price-input"
+               value="{{ case.min_price }}"
+               step="5000000"
+               hx-get="{% url 'analysis:simulate_dividend' case.id %}?format=html"
+               hx-trigger="input changed delay:220ms, change"
+               hx-target="#dividend-result-container"
+               hx-swap="innerHTML">
+        <div class="bid-step-buttons no-print">
+          <button type="button" class="btn" data-bid-step="-10000000">-1,000만</button>
+          <button type="button" class="btn" data-bid-step="10000000">+1,000만</button>
+          <button type="button" class="btn" data-bid-step="50000000">+5,000만</button>
+          <button type="button" class="btn" data-bid-step="0" data-min-price="{{ case.min_price }}">최저가 초기화</button>
         </div>
       </div>
 
@@ -478,61 +483,65 @@
     </div>
 
     <div class="grid-2col">
-      <div>
+      <div style="min-width:0;">
         <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">본 사건 회차별 매각기일 타임라인</div>
-        <table class="report-table">
-          <thead>
-            <tr>
-              <th>회차</th>
-              <th>매각기일</th>
-              <th class="num">최저매각가격</th>
-              <th>진행결과</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for s in schedules %}
-            <tr>
-              <td>{{ s.round_no }}회차</td>
-              <td>{{ s.auction_date|date:"Y-m-d" }}</td>
-              <td class="num">{{ s.min_price|intcomma }}원</td>
-              <td>
-                <strong>{{ s.result }}</strong>
-                {% if s.winning_price %} ({{ s.winning_price|eok_format:2 }}){% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-
-      <div>
-        <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">동일 주소지 과거 경매 누적 히스토리 & 최근 접수 문건</div>
-        {% if past_cases %}
-          <table class="report-table" style="margin-bottom:10px;">
+        <div class="table-responsive">
+          <table class="report-table">
             <thead>
               <tr>
-                <th>과거 사건번호</th>
-                <th>종결기일</th>
-                <th class="num">감정가</th>
-                <th>최종결과(낙찰가)</th>
+                <th>회차</th>
+                <th>매각기일</th>
+                <th class="num">최저매각가격</th>
+                <th>진행결과</th>
               </tr>
             </thead>
             <tbody>
-              {% for pc in past_cases %}
+              {% for s in schedules %}
               <tr>
-                <td><strong>{{ pc.case_no }}</strong></td>
-                <td>{{ pc.next_auction_date|date:"Y-m-d" }}</td>
-                <td class="num">{{ pc.total_appraisal_eok }}</td>
+                <td>{{ s.round_no }}회차</td>
+                <td>{{ s.auction_date|date:"Y-m-d" }}</td>
+                <td class="num">{{ s.min_price|intcomma }}원</td>
                 <td>
-                  {{ pc.get_status_display }}
-                  {% for ps in pc.schedules.all %}
-                    {% if ps.winning_price %} ({{ ps.winning_price|eok_format:2 }}){% endif %}
-                  {% endfor %}
+                  <strong>{{ s.result }}</strong>
+                  {% if s.winning_price %} ({{ s.winning_price|eok_format:2 }}){% endif %}
                 </td>
               </tr>
               {% endfor %}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <div style="min-width:0;">
+        <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">동일 주소지 과거 경매 누적 히스토리 & 최근 접수 문건</div>
+        {% if past_cases %}
+          <div class="table-responsive" style="margin-bottom:10px;">
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th>과거 사건번호</th>
+                  <th>종결기일</th>
+                  <th class="num">감정가</th>
+                  <th>최종결과(낙찰가)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for pc in past_cases %}
+                <tr>
+                  <td><strong>{{ pc.case_no }}</strong></td>
+                  <td>{{ pc.next_auction_date|date:"Y-m-d" }}</td>
+                  <td class="num">{{ pc.total_appraisal_eok }}</td>
+                  <td>
+                    {{ pc.get_status_display }}
+                    {% for ps in pc.schedules.all %}
+                      {% if ps.winning_price %} ({{ ps.winning_price|eok_format:2 }}){% endif %}
+                    {% endfor %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
         {% else %}
           <div style="font-size:12px; color:#64748b; margin-bottom:10px;">동일 주소지의 과거 경매 낙찰/취하 이력이 없습니다.</div>
         {% endif %}

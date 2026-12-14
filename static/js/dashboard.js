@@ -2,6 +2,10 @@
   const SIDEBAR_STORAGE_KEY = 'auction_report_sidebar_collapsed';
   let activeRadarChart = null;
 
+  function isMobileViewport() {
+    return window.innerWidth <= 768;
+  }
+
   function formatKoreanWon(amount) {
     const n = Math.round(Number(amount) || 0);
     if (Math.abs(n) >= 100000000) {
@@ -13,26 +17,34 @@
     return n.toLocaleString('ko-KR') + '원';
   }
 
-  // 1. 좌측 물건 리스트 패널 접기/펼치기(토글) 및 localStorage 상태 유지
-  function applySidebarState(collapsed) {
-    const layout = document.getElementById('workspace-layout');
+  // 1. 좌측(모바일에서는 상단 드로어) 물건 리스트 패널 접기/펼치기 및 상태 유지
+  function updateSidebarButtonLabel(collapsed) {
     const toggleBtn = document.getElementById('sidebar-toggle-btn');
-    if (!layout || !toggleBtn) return;
-
-    if (collapsed) {
-      layout.classList.add('sidebar-collapsed');
-      toggleBtn.textContent = '▶ 목록 펼치기';
-      toggleBtn.setAttribute('aria-expanded', 'false');
+    if (!toggleBtn) return;
+    if (isMobileViewport()) {
+      toggleBtn.textContent = collapsed ? '📋 물건 목록 보기' : '▲ 물건 목록 닫기';
     } else {
-      layout.classList.remove('sidebar-collapsed');
-      toggleBtn.textContent = '◀ 목록 접기';
-      toggleBtn.setAttribute('aria-expanded', 'true');
+      toggleBtn.textContent = collapsed ? '▶ 목록 펼치기' : '◀ 목록 접기';
     }
+    toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
   }
 
-  function initSidebarToggle() {
-    const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
-    applySidebarState(saved);
+  function applySidebarState(collapsed) {
+    const layout = document.getElementById('workspace-layout');
+    if (!layout) return;
+    if (collapsed) {
+      layout.classList.add('sidebar-collapsed');
+    } else {
+      layout.classList.remove('sidebar-collapsed');
+    }
+    updateSidebarButtonLabel(collapsed);
+  }
+
+  function initSidebarAndMobileFilterToggle() {
+    const savedPref = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    // 모바일 첫 진입 시에는 목록이 화면 절반을 가리지 않도록 기본적으로 접어 리포트 본문을 바로 노출
+    const initialCollapsed = savedPref !== null ? savedPref === '1' : isMobileViewport();
+    applySidebarState(initialCollapsed);
 
     const toggleBtn = document.getElementById('sidebar-toggle-btn');
     if (toggleBtn) {
@@ -43,6 +55,24 @@
         applySidebarState(nextCollapsed);
       });
     }
+
+    // 모바일 상단 검색 필터 열기/닫기 토글
+    const filterBtn = document.getElementById('filter-toggle-btn');
+    const filterForm = document.getElementById('top-filter-form');
+    if (filterBtn && filterForm) {
+      filterBtn.addEventListener('click', function () {
+        const opened = filterForm.classList.toggle('mobile-open');
+        filterBtn.textContent = opened ? '✕ 필터 닫기' : '🔍 필터 열기';
+        filterBtn.setAttribute('aria-expanded', opened ? 'true' : 'false');
+      });
+    }
+
+    window.addEventListener('resize', function () {
+      const layout = document.getElementById('workspace-layout');
+      if (layout) {
+        updateSidebarButtonLabel(layout.classList.contains('sidebar-collapsed'));
+      }
+    });
   }
 
   // 2. 입지 4축 레이더 차트 (Chart.js) 초기화
@@ -236,7 +266,6 @@
       inp.addEventListener('input', recalculateRoi);
     });
 
-    // 입찰가 빠른 조절 버튼 (+1,000만 / -1,000만 / 최저가 리셋)
     document.querySelectorAll('[data-bid-step]').forEach(function (btn) {
       btn.onclick = function () {
         const bidInput = document.getElementById('sim-bid-price-input');
@@ -253,7 +282,6 @@
       };
     });
 
-    // 등기부 업로드 폼에 현재 입찰가 동기화
     const bidInput = document.getElementById('sim-bid-price-input');
     const hiddenUploadBid = document.getElementById('upload-form-bid-hidden');
     if (bidInput && hiddenUploadBid) {
@@ -272,10 +300,10 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    initSidebarToggle();
+    initSidebarAndMobileFilterToggle();
     initReportComponents();
 
-    // 좌측 리스트 카드 클릭 시 active 스타일 전환
+    // 물건 카드 클릭 시 active 스타일 전환 + 모바일 화면에서는 목록을 자동 접고 리포트 상단으로 스크롤
     document.body.addEventListener('click', function (e) {
       const card = e.target.closest('.case-card-item');
       if (card) {
@@ -283,10 +311,18 @@
           el.classList.remove('active');
         });
         card.classList.add('active');
+        if (isMobileViewport()) {
+          applySidebarState(true);
+          const reportEl = document.getElementById('report-detail-container');
+          if (reportEl) {
+            setTimeout(function () {
+              reportEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 80);
+          }
+        }
       }
     });
 
-    // HTMX 비동기 부분 렌더링 후 차트·드롭존·수익률 계산기 재초기화
     document.body.addEventListener('htmx:afterSwap', function (evt) {
       const targetId = evt.detail && evt.detail.target ? evt.detail.target.id : '';
       if (targetId === 'report-detail-container') {

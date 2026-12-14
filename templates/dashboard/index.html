@@ -6,13 +6,16 @@
       <button type="button" id="sidebar-toggle-btn" class="btn btn-toggle-panel" aria-expanded="true">
         ◀ 목록 접기
       </button>
+      <button type="button" id="filter-toggle-btn" class="btn mobile-only-btn" aria-expanded="false">
+        🔍 필터 열기
+      </button>
       <h1>🏛 전국 법원경매 정밀 입지·권리·배당 리포트 대시보드</h1>
     </div>
 
-    <div class="kpi-strip">
-      <div class="kpi-chip">활성 모니터링 물건 <strong>{{ total_count }}건</strong></div>
-      <div class="kpi-chip">금주 매각 예정 <strong>{{ this_week_count }}건</strong></div>
-      <div class="kpi-chip">클린 S·A등급 추천 <strong>{{ clean_grade_a_count }}건</strong></div>
+    <div class="kpi-strip" aria-label="요약 지표">
+      <div class="kpi-chip">활성 모니터링 <strong>{{ total_count }}건</strong></div>
+      <div class="kpi-chip">금주 매각 <strong>{{ this_week_count }}건</strong></div>
+      <div class="kpi-chip">클린 S·A 추천 <strong>{{ clean_grade_a_count }}건</strong></div>
       <div class="kpi-chip">
         아파트 <strong>{{ category_counts.APT }}</strong> ·
         빌라 <strong>{{ category_counts.VILLA }}</strong> ·
@@ -23,7 +26,7 @@
   </div>
 
   <!-- 다중 지역(TargetRegion/lawd_cd) 및 정밀 조건 필터 바 -->
-  <form class="filter-bar" method="get" action="{% url 'dashboard:index' %}">
+  <form id="top-filter-form" class="filter-bar" method="get" action="{% url 'dashboard:index' %}">
     <select name="lawd_cd" aria-label="관할법원 및 지역 필터">
       <option value="">전체 활성 지역 (관할법원/시군구)</option>
       {% for reg in active_regions %}
@@ -57,13 +60,15 @@
 
     <label class="filter-check">
       <input type="checkbox" name="exclude_risk" value="1" {% if filters.exclude_risk %}checked{% endif %}>
-      위험물건 제외 (인수권리·위반건축물·사도 제외)
+      <span>위험물건 제외 (인수권리·위반건축물·사도 제외)</span>
     </label>
 
     <input type="text" name="q" value="{{ filters.q }}" placeholder="사건번호 / 도로명 / 건물명 검색">
 
-    <button type="submit" class="btn btn-primary">필터 적용</button>
-    <a href="{% url 'dashboard:index' %}" class="btn" style="text-decoration:none;">초기화</a>
+    <div class="filter-action-group">
+      <button type="submit" class="btn btn-primary">필터 적용</button>
+      <a href="{% url 'dashboard:index' %}" class="btn" style="text-decoration:none; text-align:center;">초기화</a>
+    </div>
   </form>
 </header>
 
