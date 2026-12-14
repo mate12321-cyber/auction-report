@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="top-header">
+  <div class="header-row">
+    <div class="brand-title">
+      <button type="button" id="sidebar-toggle-btn" class="btn btn-toggle-panel" aria-expanded="true">
+        ◀ 목록 접기
+      </button>
+      <h1>🏛 전국 법원경매 정밀 입지·권리·배당 리포트 대시보드</h1>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi-chip">활성 모니터링 물건 <strong>{{ total_count }}건</strong></div>
+      <div class="kpi-chip">금주 매각 예정 <strong>{{ this_week_count }}건</strong></div>
+      <div class="kpi-chip">클린 S·A등급 추천 <strong>{{ clean_grade_a_count }}건</strong></div>
+      <div class="kpi-chip">
+        아파트 <strong>{{ category_counts.APT }}</strong> ·
+        빌라 <strong>{{ category_counts.VILLA }}</strong> ·
+        다가구 <strong>{{ category_counts.MULTI_HOUSE }}</strong> ·
+        근린주택 <strong>{{ category_counts.COMMERCIAL_HOUSE }}</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- 다중 지역(TargetRegion/lawd_cd) 및 정밀 조건 필터 바 -->
+  <form class="filter-bar" method="get" action="{% url 'dashboard:index' %}">
+    <select name="lawd_cd" aria-label="관할법원 및 지역 필터">
+      <option value="">전체 활성 지역 (관할법원/시군구)</option>
+      {% for reg in active_regions %}
+        <option value="{{ reg.lawd_cd }}" {% if filters.lawd_cd == reg.lawd_cd %}selected{% endif %}>
+          [{{ reg.court_name }}] {{ reg.sido }} {{ reg.sigungu }} ({{ reg.lawd_cd }})
+        </option>
+      {% endfor %}
+    </select>
+
+    <select name="category" aria-label="용도 필터">
+      <option value="">전체 용도 (4대 수익·주거형)</option>
+      <option value="APT" {% if filters.category == 'APT' %}selected{% endif %}>아파트</option>
+      <option value="VILLA" {% if filters.category == 'VILLA' %}selected{% endif %}>빌라(연립/다세대)</option>
+      <option value="MULTI_HOUSE" {% if filters.category == 'MULTI_HOUSE' %}selected{% endif %}>다가구주택</option>
+      <option value="COMMERCIAL_HOUSE" {% if filters.category == 'COMMERCIAL_HOUSE' %}selected{% endif %}>근린주택(상가주택)</option>
+    </select>
+
+    <select name="min_fail" aria-label="유찰횟수 필터">
+      <option value="">유찰횟수 전체</option>
+      <option value="1" {% if filters.min_fail == '1' %}selected{% endif %}>1회 이상 유찰</option>
+      <option value="2" {% if filters.min_fail == '2' %}selected{% endif %}>2회 이상 유찰</option>
+      <option value="3" {% if filters.min_fail == '3' %}selected{% endif %}>3회 이상 유찰</option>
+    </select>
+
+    <select name="min_grade" aria-label="최소 입지등급 필터">
+      <option value="">입지등급 전체</option>
+      <option value="S" {% if filters.min_grade == 'S' %}selected{% endif %}>S등급만</option>
+      <option value="A" {% if filters.min_grade == 'A' %}selected{% endif %}>A등급 이상</option>
+      <option value="B" {% if filters.min_grade == 'B' %}selected{% endif %}>B등급 이상</option>
+    </select>
+
+    <label class="filter-check">
+      <input type="checkbox" name="exclude_risk" value="1" {% if filters.exclude_risk %}checked{% endif %}>
+      위험물건 제외 (인수권리·위반건축물·사도 제외)
+    </label>
+
+    <input type="text" name="q" value="{{ filters.q }}" placeholder="사건번호 / 도로명 / 건물명 검색">
+
+    <button type="submit" class="btn btn-primary">필터 적용</button>
+    <a href="{% url 'dashboard:index' %}" class="btn" style="text-decoration:none;">초기화</a>
+  </form>
+</header>
+
+<main id="workspace-layout" class="workspace-layout">
+  <!-- 좌측 접이식 물건 리스트 패널 -->
+  <aside class="master-sidebar" id="master-case-list-container">
+    {% include "dashboard/partials/case_list.html" %}
+  </aside>
+
+  <!-- 우측 1페이지 종합 분석 보고서 패널 (HTMX 비동기 교체 영역) -->
+  <section class="detail-report-pane" id="report-detail-container">
+    {% include "dashboard/partials/report_detail.html" %}
+  </section>
+</main>
+{% endblock %}

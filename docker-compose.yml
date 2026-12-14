@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: auction_report
+      POSTGRES_USER: auction_user
+      POSTGRES_PASSWORD: auction_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgres://auction_user:auction_password@db:5432/auction_report
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py run_pipeline --seed-regions --fast &&
+             gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3"
+
+  scheduler:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgres://auction_user:auction_password@db:5432/auction_report
+    depends_on:
+      - db
+    command: >
+      sh -c "while true; do python manage.py run_pipeline; sleep 21600; done"
+
+volumes:
+  postgres_data:

@@ -1,0 +1,10 @@
+from django.urls import path
+from . import views
+
+app_name = 'analysis'
+
+urlpatterns = [
+    path('cases/<int:case_id>/dividend/', views.simulate_dividend_view, name='simulate_dividend'),
+    path('cases/<int:case_id>/registry-upload/', views.upload_registry_pdf_view, name='upload_registry_pdf'),
+    path('cases/<int:case_id>/roi/', views.simulate_roi_api_view, name='simulate_roi'),
+]
