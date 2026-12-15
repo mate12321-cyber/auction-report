@@ -151,7 +151,7 @@ class Phase3EnrichmentServicesTest(TestCase):
             lawd_cd='11620',
             is_active=True,
         )
-        run_crawler_sync(lawd_cd_filter='11620', fast_test_mode=True)
+        run_crawler_sync(lawd_cd_filter='11620', fast_test_mode=True, use_live_site=False)
 
         for prop in Property.objects.all():
             case = prop.auction_cases.first()

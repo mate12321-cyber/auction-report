@@ -1,0 +1,646 @@
+
+
+<article class="report-sheet">
+  <!-- 보고서 최상단 타이틀 배너 -->
+  <header class="report-banner">
+    <div class="report-banner-main">
+      <div class="banner-badges-row">
+        <span class="badge badge-info">대전지방법원 천안지원 (경매6계)</span>
+        <span class="badge badge-info">2024타경107800 (물건 2)</span>
+        <span class="badge badge-info">아파트</span>
+        <span class="badge badge-warn">매각기일: 2026-12-22 (유찰 3회)</span>
+        <button type="button" class="btn no-print print-action-btn" onclick="window.print()">🖨 A4 보고서 인쇄/PDF</button>
+      </div>
+      <h2>충청남도 천안시 서북구 천일고2길 113-16 101동 3층302호 (신당동,에스씨그린아파트) (에스씨그린아파트)</h2>
+      <div class="banner-sub-meta">
+        지번: 충청남도 천안시 서북구 신당동 468-7 에스씨그린아파트 101동 3층302호 | 법정동코드: <code>44133</code> |
+        대지 <strong>28.8㎡ (8.71평)</strong> ·
+        건물 <strong>59.99㎡ (18.15평)</strong>
+      </div>
+    </div>
+
+    <div class="price-highlight-box">
+      <div style="font-size:11.5px; color:#64748b;">최저매각가격 (감정가 대비 34.3%)</div>
+      <div class="min-price-big">0.46억 <span style="font-size:12.5px;font-weight:600;">(46,374,000원)</span></div>
+      <div style="font-size:12px; color:#334155; margin-top:3px;">
+        총 감정가 1.4억 (입찰보증금 10%: 463만)
+      </div>
+    </div>
+  </header>
+
+  <!-- [섹션 1] 권리분석 및 매각물건명세서 핵심 경고 요약 + 임차인 현황 + 등기부 PDF 드롭존 -->
+  <section class="report-section">
+    <div class="section-header">
+      <h3>1. 권리분석 · 매각물건명세서 핵심 경고 요약</h3>
+      <div class="section-badges">
+        
+          <span class="badge badge-safe">매수인 인수권리: 없음 (소멸기준 이후 클린)</span>
+        
+
+        
+          <span class="badge badge-safe">불법증축/위반건축물: 없음</span>
+        
+
+        
+          <span class="badge badge-warn">⚠️ 유치권 신고</span>
+        
+          <span class="badge badge-warn">⚠️ 대지권 미등기</span>
+        
+      </div>
+    </div>
+
+    <div class="warning-callout">
+      <strong>📋 매각물건명세서 비고 및 주의사항 기록:</strong>
+      <ul style="margin:5px 0 0 18px; padding:0;">
+        
+          <li>대지권 미등기(대지권 유무 알 수 없음)</li>
+        
+          <li>최저매각가격은 대지권을 제외한 건물만의 평가액임</li>
+        
+          <li>주식회사 다흰이 2026</li>
+        
+          <li>2</li>
+        
+          <li>25</li>
+        
+          <li>유치권신고(용역비 939,000,000원)를 하였으나 그 성립여부는 불분명함</li>
+        
+          <li>도명엔지니어링(주)가 2026</li>
+        
+          <li>6</li>
+        
+          <li>24</li>
+        
+          <li>유치권신고(공사대금 69,300,000원)를 하였으나 그 성립여부는 불분명함</li>
+        
+          <li>김형래가 2026</li>
+        
+          <li>9</li>
+        
+          <li>29</li>
+        
+          <li>유치권신고(공사대금 2,500,000,000원)를 하였으나 그 성립여부는 불분명함</li>
+        
+      </ul>
+      
+    </div>
+
+    <div class="grid-2col" style="align-items:start;">
+      <div style="min-width:0;">
+        <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">
+          임차인 현황표 (말소기준권리일: <strong>미상</strong> / 배당요구종기: 2025-08-27)
+        </div>
+        <div class="table-responsive">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>임차인</th>
+                <th>점유부분</th>
+                <th>전입일 / 확정일</th>
+                <th>배당요구일</th>
+                <th class="num">보증금 (월세)</th>
+                <th>대항력</th>
+              </tr>
+            </thead>
+            <tbody>
+              
+              <tr>
+                <td colspan="6" style="text-align:center; color:#64748b;">신고된 임차인이 없습니다 (소유자/채무자 점유 추정).</td>
+              </tr>
+              
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 인터넷등기소 등기부등본 PDF 드래그 앤 드롭 업로더 (hx-post) -->
+      <div class="no-print" style="min-width:0;">
+        <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">인터넷등기소 등기부등본 PDF 자동 파싱 업로더</div>
+        <form id="registry-upload-form"
+              data-static-upload-case="48"
+              hx-target="#registry-and-dividend-wrapper"
+              hx-swap="innerHTML"
+              hx-encoding="multipart/form-data">
+          <input type="hidden" name="csrfmiddlewaretoken" value="inlYGakDjsapingr7TLAsx9ivoKuFbJ0cTXDHOGZWXhUgOrhG2r03j6tNno0HvPW">
+          <input type="hidden" name="format" value="html">
+          <input type="hidden" name="bid_price" id="upload-form-bid-hidden" value="46374000">
+          <div id="registry-pdf-dropzone" class="pdf-dropzone">
+            <div style="font-weight:700; color:#1e3a8a; margin-bottom:4px;">📄 등기부등본 PDF 터치 업로드 / 드래그 앤 드롭</div>
+            <div style="font-size:11.5px; color:#64748b;">
+              PyMuPDF 엔진이 갑구·을구(접수일·권리종류·채권최고액)를 즉시 추출하여 하단 배당 시뮬레이터에 자동 반영합니다.
+            </div>
+            <input type="file" id="registry-pdf-input" name="registry_pdf" accept="application/pdf" style="display:none;">
+          </div>
+        </form>
+        <div style="font-size:12px; color:#475569; margin-top:8px; background:#f8fafc; padding:8px 10px; border-radius:6px; border:1px solid #e2e8f0;">
+          <strong>현황조사서 요약:</strong> 대법원 실시간 공고 표제부 내역: 철근콘크리트조 벽식구조 59.99㎡
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- [섹션 2] 감정가 적정성 및 동적 확장 실거래가 시세 비교 -->
+  <section class="report-section">
+    <div class="section-header">
+      <h3>2. 감정가 적정성 검토 · 공시지가 및 주변 실거래가 비교</h3>
+      
+        <span class="badge badge-safe">
+          실거래 검색 기준: 반경 300m · 최근 12개월
+          (기본 300m·1년 충족)
+        </span>
+      
+    </div>
+
+    <div class="grid-4col" style="margin-bottom: 12px;">
+      <div class="stat-card">
+        <div class="stat-label">토지 / 건물 분리 감정가</div>
+        <div class="stat-val">토지 0.7억 / 건물 0.6억</div>
+        <div class="stat-sub">총 감정가: 135,200,000원</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">국토부 개별공시지가 비교</div>
+        <div class="stat-val">0.52억 (토지감정 대비 70.0%)</div>
+        <div class="stat-sub">㎡당 공시지가: 1,808,333원/㎡</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">주변 실거래 평균가 (표본 4건)</div>
+        <div class="stat-val" style="color:#1d4ed8;">1.36억</div>
+        <div class="stat-sub">평당 평균가: 749만/평</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">주변 실거래 최저가 ~ 최고가</div>
+        <div class="stat-val">
+          
+            1.30억 ~ 1.41억
+          
+        </div>
+        <div class="stat-sub">최저매각가는 실거래 평균 대비 34%</div>
+      </div>
+    </div>
+
+    
+    <div class="table-responsive">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>인근 실거래 비교 사례</th>
+            <th>계약일자</th>
+            <th>본건과의 거리</th>
+            <th>면적(㎡)</th>
+            <th class="num">실거래 매매금액</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td>인근 동/단지 A</td>
+            <td>2026-10-17 (2개월 전)</td>
+            <td>반경 110m</td>
+            <td>59.99㎡</td>
+            <td class="num"><strong>132,000,000원 (1.32억)</strong></td>
+          </tr>
+          
+          <tr>
+            <td>인근 동/단지 B</td>
+            <td>2026-07-19 (5개월 전)</td>
+            <td>반경 180m</td>
+            <td>59.99㎡</td>
+            <td class="num"><strong>141,000,000원 (1.41억)</strong></td>
+          </tr>
+          
+          <tr>
+            <td>인근 동/단지 C</td>
+            <td>2026-04-20 (8개월 전)</td>
+            <td>반경 240m</td>
+            <td>59.99㎡</td>
+            <td class="num"><strong>130,000,000원 (1.30억)</strong></td>
+          </tr>
+          
+          <tr>
+            <td>인근 동/단지 D</td>
+            <td>2026-01-20 (11개월 전)</td>
+            <td>반경 290m</td>
+            <td>59.99㎡</td>
+            <td class="num"><strong>141,000,000원 (1.41억)</strong></td>
+          </tr>
+          
+        </tbody>
+      </table>
+    </div>
+    
+  </section>
+
+  <!-- [섹션 3] 지형 · 도로 · 도시계획(노후도/정비구역) · 입지 100점 정밀 리포트 -->
+  <section class="report-section">
+    <div class="section-header">
+      <h3>3. 지형 · 도로(공도/사도) · 노후도/정비구역 · 입지 100점 분석</h3>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="font-weight:800; color:#1e3a8a;">종합 입지점수 92점 / 100점</span>
+        <span class="grade-pill grade-S">S</span>
+      </div>
+    </div>
+
+    <div class="grid-4col">
+      <div class="stat-card">
+        <div class="stat-label">최인접 전철역 거리 / 도보시간</div>
+        <div class="stat-val">천안아산역 303m</div>
+        <div class="stat-sub">도보 약 <strong>5분</strong> (시속 4km 기준)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">주변 500m 건축물 노후도</div>
+        <div class="stat-val">32.0% <span style="font-size:12px;font-weight:600;">(20년 이상 비율)</span></div>
+        <div class="stat-sub">정비사업: <strong>해당없음</strong></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">지형 고저 / 필지 형상</div>
+        <div class="stat-val">평지 · 정방형</div>
+        <div class="stat-sub">국토부 토지특성 및 감정평가 교차검증</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">접면 도로 폭(m) 및 공도/사도</div>
+        <div class="stat-val" style="color:#047857;">
+          20.0m · 공도(국공유지)
+        </div>
+        <div class="stat-sub">건축허가 및 차량진입 양호</div>
+      </div>
+    </div>
+
+    <!-- 시장, 마트, 학교, 버스정류장 인접 태그 -->
+    <div class="poi-badge-strip">
+      
+        <span class="badge badge-info">📍 역세권(천안아산역 도보 5분)</span>
+      
+        <span class="badge badge-info">📍 버스정류장 97m</span>
+      
+        <span class="badge badge-info">📍 초·중교 도보권(191m)</span>
+      
+        <span class="badge badge-info">📍 전통시장 511m</span>
+      
+      
+        <span class="badge badge-safe">🏫 천안시 서북구초등학교 191m</span>
+      
+      
+        <span class="badge badge-safe">🛒 이마트에브리데이/대형마트 545m</span>
+      
+      
+        <span class="badge badge-safe">🏪 천안시 서북구중앙시장 511m</span>
+      
+      
+        <span class="badge badge-safe">🚌 천안시 서북구사거리 정류장 97m</span>
+      
+    </div>
+
+    <div class="spatial-visual-grid">
+      <!-- 카카오 미니맵 (지적편집도 & 로드뷰 연동) -->
+      <div class="minimap-box" id="kakao-minimap-canvas"
+           data-lat="36.86294"
+           data-lng="127.15653"
+           data-title="에스씨그린아파트">
+        <div style="padding:14px;">
+          <div style="font-weight:800; color:#1e3a8a; margin-bottom:4px;">🗺 카카오 공간 미니맵 (위도 36.86294, 경도 127.15653)</div>
+          <div style="font-size:12px; color:#475569;">
+            충청남도 천안시 서북구 천일고2길 113-16 101동 3층302호 (신당동,에스씨그린아파트) | 20.0m 공도(국공유지) | 해당없음
+          </div>
+          
+          <div style="margin-top:14px; padding:10px; background:rgba(255,255,255,0.85); border-radius:6px; font-size:12px; color:#334155;">
+            현재 <code>KAKAO_JS_API_KEY</code> 미설정 상태(Mock 좌표 뷰)입니다. 아래 바로가기 버튼으로 실제 카카오맵 지적편집도 및 로드뷰를 즉시 열람할 수 있습니다.
+          </div>
+          
+        </div>
+        <div class="no-print minimap-action-bar">
+          <button type="button" id="toggle-cadastral-btn" class="btn">지적편집도 오버레이</button>
+          <a class="btn btn-primary" target="_blank" rel="noopener"
+             href="https://map.kakao.com/link/map/에스씨그린아파트,36.86294,127.15653">카카오맵 지적도 열기 ↗</a>
+          <a class="btn" target="_blank" rel="noopener"
+             href="https://map.kakao.com/link/roadview/36.86294,127.15653">로드뷰 바로가기 ↗</a>
+        </div>
+      </div>
+
+      <!-- 입지 4축 레이더 차트 (Chart.js) -->
+      <div class="radar-box">
+        <div class="radar-caption">
+          4축 입지 밸런스 (교통 99 · 학군 92 · 상권 74 · 도로/지형 100)
+        </div>
+        <div style="width:100%; height:180px;">
+          <canvas id="locationRadarChart"
+                  data-traffic="99"
+                  data-education="92"
+                  data-commercial="74"
+                  data-road-terrain="100"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- [섹션 4] 건물 및 방 구성 분석 (준공연도, 층수, 원/투/쓰리룸 개수, ㎡ 및 평 병기 표) -->
+  <section class="report-section">
+    <div class="section-header">
+      <h3>4. 건물 스펙 및 호실(방 구성 · ㎡/평 면적) 상세 분석</h3>
+      <span class="badge badge-info">
+        준공 2016년 · 지상 15층
+      </span>
+    </div>
+
+    <div class="grid-4col" style="margin-bottom: 10px;">
+      <div class="stat-card">
+        <div class="stat-label">준공연도 / 건물 층수</div>
+        <div class="stat-val">2016년식 / 지상 15층</div>
+        <div class="stat-sub">건물 연면적: 59.99㎡ (18.15평)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">총 호실(방) 구성 요약</div>
+        <div class="stat-val">총 1개 호실</div>
+        <div class="stat-sub">
+          원룸 0 · 투룸 0 · 쓰리룸 1
+          
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">원룸 / 투룸 수</div>
+        <div class="stat-val">원룸 0개 / 투룸 0개</div>
+        <div class="stat-sub">수익형 소형 임대 주력 세대</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">쓰리룸 / 근린상가 수</div>
+        <div class="stat-val">쓰리룸 1개 / 상가 0개</div>
+        <div class="stat-sub">주인세대 또는 1층 근린상가</div>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>호실명</th>
+            <th>해당 층</th>
+            <th>방 타입 구분</th>
+            <th class="num">전용/호실 면적 (㎡)</th>
+            <th class="num">환산 면적 (평, 3.3058㎡ 기준)</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+          <tr>
+            <td><strong>본건 전유부</strong></td>
+            <td>4층</td>
+            <td><span class="badge badge-info">쓰리룸</span></td>
+            <td class="num">59.99 ㎡</td>
+            <td class="num"><strong>18.15 평</strong></td>
+          </tr>
+          
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- [섹션 5] 인터랙티브 예상 입찰가 연동 배당 & 연 수익률(ROI/Cap Rate) 시뮬레이터 -->
+  <section class="report-section"
+           id="roi-simulator-root"
+           data-one-cnt="0"
+           data-two-cnt="0"
+           data-three-cnt="1"
+           data-comm-cnt="0"
+           data-initial-assumed="0">
+    <div class="section-header">
+      <h3>5. 인터랙티브 입찰가 연동 배당 & 연 수익률(ROI) 시뮬레이터</h3>
+      <span class="badge badge-info">입찰가 변경 시 배당표(HTMX) + 연 수익률(JS) 동시 실시간 갱신</span>
+    </div>
+
+    <div class="sim-control-box">
+      <div class="bid-control-row">
+        <label for="sim-bid-price-input" class="bid-control-label">💰 예상 입찰금액(원):</label>
+        <input type="number"
+               id="sim-bid-price-input"
+               name="bid_price"
+               class="roi-live-input bid-price-input"
+               value="46374000"
+               step="5000000"
+               data-static-case-id="48"
+               hx-trigger="input changed delay:220ms, change"
+               hx-target="#dividend-result-container"
+               hx-swap="innerHTML">
+        <div class="bid-step-buttons no-print">
+          <button type="button" class="btn" data-bid-step="-10000000">-1,000만</button>
+          <button type="button" class="btn" data-bid-step="10000000">+1,000만</button>
+          <button type="button" class="btn" data-bid-step="50000000">+5,000만</button>
+          <button type="button" class="btn" data-bid-step="0" data-min-price="46374000">최저가 초기화</button>
+        </div>
+      </div>
+
+      <!-- 대출(LTV·금리), 취득세·부대비용, 방 타입별 예상 보증금/월세 입력 -->
+      <div class="sim-input-grid">
+        <div class="sim-field">
+          <label>경락잔금대출 LTV (%)</label>
+          <input type="number" id="roi-ltv-pct" class="roi-live-input" value="70" step="5">
+        </div>
+        <div class="sim-field">
+          <label>대출 금리 (연 %)</label>
+          <input type="number" id="roi-interest-pct" class="roi-live-input" value="4.5" step="0.1">
+        </div>
+        <div class="sim-field">
+          <label>취득세율 (%)</label>
+          <input type="number" id="roi-tax-pct" class="roi-live-input" value="1.1" step="0.1">
+        </div>
+        <div class="sim-field">
+          <label>명도·수리 부대비용 (만원)</label>
+          <input type="number" id="roi-extra-man" class="roi-live-input" value="800" step="100">
+        </div>
+
+        <div class="sim-field">
+          <label>원룸(0개) 호당 보증금/월세(만원)</label>
+          <div style="display:flex; gap:4px;">
+            <input type="number" id="rent-one-dep" class="roi-live-input" value="1000" title="보증금(만원)">
+            <input type="number" id="rent-one-mon" class="roi-live-input" value="48" title="월세(만원)">
+          </div>
+        </div>
+        <div class="sim-field">
+          <label>투룸(0개) 호당 보증금/월세(만원)</label>
+          <div style="display:flex; gap:4px;">
+            <input type="number" id="rent-two-dep" class="roi-live-input" value="3000">
+            <input type="number" id="rent-two-mon" class="roi-live-input" value="75">
+          </div>
+        </div>
+        <div class="sim-field">
+          <label>쓰리룸(1개) 호당 보증금/월세(만원)</label>
+          <div style="display:flex; gap:4px;">
+            <input type="number" id="rent-three-dep" class="roi-live-input" value="10000">
+            <input type="number" id="rent-three-mon" class="roi-live-input" value="210">
+          </div>
+        </div>
+        <div class="sim-field">
+          <label>상가(0개) 호당 보증금/월세(만원)</label>
+          <div style="display:flex; gap:4px;">
+            <input type="number" id="rent-comm-dep" class="roi-live-input" value="5000">
+            <input type="number" id="rent-comm-mon" class="roi-live-input" value="220">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 연 수익률(ROI / Cap Rate) 실시간 출력 KPI -->
+    <div class="grid-4col" style="margin-bottom: 14px;">
+      <div class="stat-card">
+        <div class="stat-label">실투자금 (자기자본)</div>
+        <div class="stat-val" id="out-net-equity">-7,758만</div>
+        <div class="stat-sub">인수보증금 반영: <span id="out-assumed-deposit">0원</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">예상 대출금 및 월 이자</div>
+        <div class="stat-val" id="out-loan-amount">0.32억</div>
+        <div class="stat-sub" id="out-rental-sum">총 임대보증금/월세 합산</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">월 순현금흐름 (이자 차감 후)</div>
+        <div class="stat-val" id="out-monthly-cashflow" style="color:#047857;">1,978,269원</div>
+        <div class="stat-sub">매월 세전 순월세 유입액</div>
+      </div>
+      <div class="stat-card" style="background:#eff6ff; border-color:#93c5fd;">
+        <div class="stat-label" style="color:#1e3a8a; font-weight:700;">입찰가 기준 연 수익률 (ROI)</div>
+        <div class="stat-val" id="out-roi-pct" style="font-size:20px; color:#1d4ed8;">237.39%</div>
+        <div class="stat-sub" id="out-cap-rate-pct">Cap Rate 2520000000.0%</div>
+      </div>
+    </div>
+
+    <!-- 등기부 권리 내역 + 배당받는 사람 / 못 받는 사람 자동 계산 테이블 -->
+    <div id="registry-and-dividend-wrapper">
+      
+
+
+<div style="margin-bottom: 12px;">
+  <div style="font-weight:700; font-size:12.5px; margin-bottom:6px; color:#334155;">
+    등기부 권리 내역 (말소기준권리: 미상 )
+  </div>
+  <div class="table-responsive">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th>구분</th>
+          <th>접수일자</th>
+          <th>권리종류</th>
+          <th>권리자</th>
+          <th class="num">채권최고액/청구액</th>
+          <th>말소/인수 판정</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <td colspan="6" style="text-align:center; color:#64748b;">등기부등본 PDF를 업로드하면 갑구/을구 내역이 자동 분석됩니다.</td>
+        </tr>
+        
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div id="dividend-result-container">
+  
+<div id="dividend-assumed-hidden" data-assumed="0" style="display:none;"></div>
+
+<div class="grid-3col" style="margin-bottom: 10px;">
+  <div class="stat-card">
+    <div class="stat-label">배당 가능 재원 (집행비용 차감 후)</div>
+    <div class="stat-val">44,874,000원</div>
+    <div class="stat-sub">예상 집행비용: 1,500,000원</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">매수인 추가 인수보증금 합계</div>
+    <div class="stat-val" style="color: #047857;">
+      
+        0원 (추가 인수 없음)
+      
+    </div>
+    <div class="stat-sub">실질 취득원가(입찰+인수): 0.46억</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">배당 수령 / 미수령 권리자</div>
+    <div class="stat-val">수령 0명 / 미배당 0명</div>
+    <div class="stat-sub">채무자(소유자) 잉여배당금: 44,874,000원</div>
+  </div>
+</div>
+
+<div class="table-responsive">
+  <table class="report-table">
+    <thead>
+      <tr>
+        <th>구분</th>
+        <th>권리자 / 임차인</th>
+        <th>권리종류 (우선순위 기준일)</th>
+        <th>적용 배당단계</th>
+        <th class="num">청구/보증금액</th>
+        <th class="num">배당 수령액 (받는 금액)</th>
+        <th class="num">미배당액 (못 받는 금액)</th>
+        <th>소멸 / 매수인 인수</th>
+      </tr>
+    </thead>
+    <tbody>
+      
+      <tr>
+        <td colspan="8" style="text-align:center; color:#64748b;">등록된 배당 참여 임차인 또는 등기 채권자가 없습니다.</td>
+      </tr>
+      
+    </tbody>
+  </table>
+</div>
+
+</div>
+
+    </div>
+  </section>
+
+  <!-- [섹션 6] 회차별 기일 진행 타임라인 & 동일 주소 과거 경매 히스토리 & 송달 문건 -->
+  <section class="report-section">
+    <div class="section-header">
+      <h3>6. 기일 진행 내역 · 동일 주소 과거 경매 히스토리 · 최근 문건</h3>
+      <span class="badge badge-info">고유 주소 해시 누적 이력: 과거 경매 0건</span>
+    </div>
+
+    <div class="grid-2col">
+      <div style="min-width:0;">
+        <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">본 사건 회차별 매각기일 타임라인</div>
+        <div class="table-responsive">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>회차</th>
+                <th>매각기일</th>
+                <th class="num">최저매각가격</th>
+                <th>진행결과</th>
+              </tr>
+            </thead>
+            <tbody>
+              
+              <tr>
+                <td>4회차</td>
+                <td>2026-12-22</td>
+                <td class="num">46,374,000원</td>
+                <td>
+                  <strong>진행예정</strong>
+                  
+                </td>
+              </tr>
+              
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="min-width:0;">
+        <div style="font-weight:700; font-size:12.5px; margin-bottom:6px;">동일 주소지 과거 경매 누적 히스토리 & 최근 접수 문건</div>
+        
+          <div style="font-size:12px; color:#64748b; margin-bottom:10px;">동일 주소지의 과거 경매 낙찰/취하 이력이 없습니다.</div>
+        
+
+        <div style="font-size:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:8px 10px;">
+          <strong>최근 문건/송달내역:</strong>
+          <ul style="margin:4px 0 0 16px; padding:0;">
+            
+              <li>최근 특이 송달/제출 문건 없음</li>
+            
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</article>
+

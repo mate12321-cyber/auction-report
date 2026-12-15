@@ -15,13 +15,14 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument('--seed-regions', action='store_true', help='다중 지역(서울 관악구, 충남 천안시 서북구, 경기 성남 분당구) 기본 시드 생성')
         parser.add_argument('--fast', action='store_true', help='크롤러 대기시간 단축 모드')
+        parser.add_argument('--mock-only', action='store_true', help='테스트용 Mock 피드 강제 사용')
 
     def handle(self, *args, **options):
         if options.get('seed_regions') or not TargetRegion.objects.exists():
             default_regions = [
-                ('2110', '서울중앙지방법원', '서울특별시', '관악구', '11620', True),
-                ('2811', '대전지방법원 천안지원', '충청남도', '천안시 서북구', '44133', True),
-                ('2211', '수원지방법원 성남지원', '경기도', '성남시 분당구', '41135', False),
+                ('B000210', '서울중앙지방법원', '서울특별시', '관악구', '11620', True),
+                ('B280814', '대전지방법원 천안지원', '충청남도', '천안시 서북구', '44133', True),
+                ('B250825', '수원지방법원 성남지원', '경기도', '성남시 분당구', '41135', False),
             ]
             for c_code, c_name, sido, sigungu, lawd, active in default_regions:
                 TargetRegion.objects.get_or_create(
@@ -47,7 +48,8 @@ class Command(BaseCommand):
             )
 
         # 1. 크롤링
-        cases = run_crawler_sync(fast_test_mode=options.get('fast', False))
+        use_live = False if options.get('mock_only') else None
+        cases = run_crawler_sync(fast_test_mode=options.get('fast', False), use_live_site=use_live)
         self.stdout.write(f'[1/4] 크롤러 수집 완료: {len(cases)}건')
 
         # 2. 시세/입지/지형/도로/방 정밀 분석

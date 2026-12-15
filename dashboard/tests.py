@@ -8,7 +8,7 @@ from analysis.services.telegram_notifier import TelegramNotificationService
 
 class Phase5DashboardAndTelegramTest(TestCase):
     def setUp(self):
-        call_command('run_pipeline', '--seed-regions', '--fast')
+        call_command('run_pipeline', '--seed-regions', '--fast', '--mock-only')
 
     def test_collapsible_master_detail_dashboard_and_htmx_report(self):
         resp = self.client.get(reverse('dashboard:index'))
@@ -88,7 +88,7 @@ class Phase6MultiRegionAndRecoveryIntegrationTest(TestCase):
             is_active=False,
         )
 
-        call_command('run_pipeline', '--fast')
+        call_command('run_pipeline', '--fast', '--mock-only')
 
         # 비활성화된 부산 해운대구(26350)는 수집되지 않아야 함
         self.assertEqual(AuctionCase.objects.filter(property__lawd_cd='26350').count(), 0)
@@ -112,7 +112,7 @@ class Phase6MultiRegionAndRecoveryIntegrationTest(TestCase):
         from properties.models import Property
         from properties.services.enrichment import RealTradeMarketService
 
-        call_command('run_pipeline', '--seed-regions', '--fast')
+        call_command('run_pipeline', '--seed-regions', '--fast', '--mock-only')
         prop = Property.objects.filter(building_type='COMMERCIAL_HOUSE').first()
         svc = RealTradeMarketService()
 

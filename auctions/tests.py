@@ -67,7 +67,7 @@ class Phase2CrawlerAndParserTest(TestCase):
             lawd_cd='44133',
             is_active=True,
         )
-        cases = run_crawler_sync(lawd_cd_filter='44133', fast_test_mode=True)
+        cases = run_crawler_sync(lawd_cd_filter='44133', fast_test_mode=True, use_live_site=False)
         self.assertEqual(len(cases), 5)
 
         # 동일 주소(1번 다가구 현재 사건 + 5번 2021년 과거 낙찰 사건)가 하나의 Property로 매핑되었는지 검증 (5건 사건 -> 4개 고유 Property)
@@ -88,3 +88,82 @@ class Phase2CrawlerAndParserTest(TestCase):
         self.assertTrue(villa_case.property.is_violated)
         self.assertEqual(villa_case.property.road_ownership, 'PRIVATE')
         self.assertIsNotNone(region.refresh_from_db() or region.last_crawled_at)
+
+    def test_pgj_live_websquare_payload_and_real_row_conversion(self):
+        from auctions.crawler.pgj_live_client import build_property_search_payload, CourtAuctionPgjLiveClient, CourtAuctionBlockedError
+        from auctions.crawler.collector import convert_pgj_row_to_bundle, CourtAuctionCollector
+        from django.core.cache import cache
+
+        cache.clear()
+        region = TargetRegion.objects.create(
+            court_code='B000250',
+            court_name='수원지방법원',
+            sido='경기도',
+            sigungu='수원시 영통구',
+            lawd_cd='41117',
+            is_active=True,
+        )
+
+        # 1) lawd_cd 5자리 -> rprsAdongSdCd(2자리) + rprsAdongSggCd(3자리) 분해 및 cortStDvs='2' 검증
+        payload = build_property_search_payload(lawd_cd='41117', page_size=50)
+        info = payload['dma_srchGdsDtlSrchInfo']
+        self.assertEqual(info['rprsAdongSdCd'], '41')
+        self.assertEqual(info['rprsAdongSggCd'], '117')
+        self.assertEqual(info['cortStDvs'], '2')
+        self.assertEqual(info['pgmId'], 'PGJ151F01')
+
+        # 2) 실제 대법원 WebSquare JSON 응답(수원 영통에듀파크 실측 구조) -> DB 적재 검증
+        real_captured_row = {
+            'docid': 'B0002502024013008779111',
+            'boCd': 'B000250',
+            'saNo': '20240130087791',
+            'srnSaNo': '2024타경87791',
+            'maemulSer': '1',
+            'jiwonNm': '수원지방법원',
+            'jpDeptNm': '경매12계',
+            'gamevalAmt': '670000000',
+            'minmaePrice': '469000000',
+            'notifyMinmaePrice1': '469000000',
+            'yuchalCnt': '1',
+            'maeGiil': '20261224',
+            'lclsUtilCd': '20000',
+            'mclsUtilCd': '20100',
+            'sclsUtilCd': '20104',
+            'dspslUsgNm': '아파트',
+            'hjguSido': '경기도',
+            'hjguSigu': '수원시 영통구',
+            'hjguDong': '영통동',
+            'daepyoLotno': '957-6',
+            'buldNm': '영통에듀파크',
+            'buldList': '323동 1층101호',
+            'printSt': '경기도 수원시 영통구 청명로 132 323동 1층101호 (영통동,영통에듀파크)',
+            'pjbBuldList': '철근콘크리트조 20층 아파트 내 1층 101호 84.96㎡',
+            'xCordi': '318087',
+            'yCordi': '517685',
+            'mulBigo': '대지권 등기 완료.',
+        }
+        real_case_detail = {
+            'dlt_dstrtDemnLstprdDts': [{'dstrtDemnLstprdYmd': '20250315'}],
+            'dlt_rletCsGdsDtsDxdyInf': [
+                {'dspslGdsSeq': '1', 'dspslDxdyYmd': '20261119', 'lwsDspslPrc': '670000000', 'rsltCd': '유찰'},
+                {'dspslGdsSeq': '1', 'dspslDxdyYmd': '20261224', 'lwsDspslPrc': '469000000', 'rsltCd': ''},
+            ],
+        }
+        bundle = convert_pgj_row_to_bundle(region, real_captured_row, case_detail=real_case_detail)
+        self.assertIsNotNone(bundle)
+        self.assertEqual(bundle['source'], 'LIVE_COURTAUCTION')
+
+        collector = CourtAuctionCollector(fast_test_mode=True, use_live_site=False)
+        saved_case = collector.persist_bundle(region, bundle)
+        self.assertEqual(saved_case.case_no, '2024타경87791')
+        self.assertEqual(saved_case.category, 'APT')
+        self.assertEqual(saved_case.appraisal_price, 670_000_000)
+        self.assertEqual(saved_case.min_price, 469_000_000)
+        self.assertEqual(saved_case.schedules.count(), 2)
+        self.assertAlmostEqual(saved_case.property.bldg_area_m2, 84.96, places=2)
+
+        # 3) data.ipcheck == false 감지 시 IP 1시간 차단 보호 검증
+        live_client = CourtAuctionPgjLiveClient(fast_test_mode=True)
+        with self.assertRaises(CourtAuctionBlockedError):
+            live_client._validate_payload({'status': 200, 'data': {'ipcheck': False}}, '/pgj/test')
+        cache.clear()
