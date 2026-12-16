@@ -3,12 +3,22 @@
 
 <div class="grid-3col" style="margin-bottom: 14px;">
   <div class="stat-card">
-    <div class="stat-label">배당 가능 재원 (집행비용 차감 후)</div>
+    <div class="stat-label">
+      배당 가능 재원
+      <button type="button" class="c-tip-btn"
+              data-tooltip-title="배당 가능 재원"
+              data-tooltip="예상 입찰가에서 법원 경매집행비용(감정료·송달료·신문공고료 등 약 1.2%)을 먼저 뺀 뒤, 실제로 채권자·임차인들에게 나누어 줄 수 있는 총 금액입니다.">?</button>
+    </div>
     <div class="stat-val">{{ dividend.distributable_pool|krw_readable }}</div>
     <div class="stat-sub">예상 집행비용: {{ dividend.execution_cost|krw_readable }}</div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">매수인 추가 인수보증금 합계</div>
+    <div class="stat-label">
+      매수인 추가 인수보증금
+      <button type="button" class="c-tip-btn"
+              data-tooltip-title="매수인 추가 인수보증금"
+              data-tooltip="말소기준권리보다 전입신고가 빠른 선순위 임차인이 법원에서 배당받지 못한 보증금 잔액입니다. 이 금액은 낙찰가 외에 낙찰자가 추가로 물어주어야 합니다.">?</button>
+    </div>
     <div class="stat-val" style="color: {% if dividend.total_assumed_amount > 0 %}#b91c1c{% else %}#15803d{% endif %};">
       {% if dividend.total_assumed_amount > 0 %}
         🔴 {{ dividend.total_assumed_amount|krw_readable }} (인수 주의)
@@ -19,7 +29,12 @@
     <div class="stat-sub">실질 취득원가(입찰+인수): {{ dividend.effective_acquisition_price|krw_readable }}</div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">배당 수령 / 미수령 권리자</div>
+    <div class="stat-label">
+      배당 수령 / 미수령 권리자
+      <button type="button" class="c-tip-btn"
+              data-tooltip-title="법정 배당순위 요약"
+              data-tooltip="법원은 ① 경매집행비용 → ② 소액임차인 최우선변제금 → ③ 당해세(재산세·종부세 등) → ④ 확정일자 임차인 및 근저당권 날짜순으로 배당합니다.">?</button>
+    </div>
     <div class="stat-val">수령 {{ dividend.recipients|length }}명 / 미배당 {{ dividend.unpaid_list|length }}명</div>
     <div class="stat-sub">채무자(소유자) 잉여배당금: {{ dividend.surplus_to_owner|krw_readable }}</div>
   </div>

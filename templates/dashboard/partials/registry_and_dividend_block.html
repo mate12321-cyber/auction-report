@@ -7,13 +7,22 @@
 
 <div style="margin-bottom: 16px;">
   <div class="sub-table-title">
-    등기부 권리 내역 (말소기준권리: <strong>{{ case.earliest_right_date|date:"Y-m-d"|default:"미상" }}</strong> {{ case.earliest_right_desc }})
+    등기부 권리 내역 (말소기준권리
+    <button type="button" class="c-tip-btn"
+            data-tooltip-title="말소기준권리"
+            data-tooltip="경매에서 권리가 사라지는지(소멸) 낙찰자가 떠안는지(인수)를 가르는 기준선입니다. 가장 날짜가 빠른 근저당권·압류·가압류·담보가등기 등이 기준이 되며, 이 날짜보다 늦은 권리는 경매로 모두 깨끗이 말소됩니다.">?</button>
+    : <strong>{{ case.earliest_right_date|date:"Y-m-d"|default:"미상" }}</strong> {{ case.earliest_right_desc }})
   </div>
   <div class="table-responsive">
     <table class="report-table">
       <thead>
         <tr>
-          <th>구분</th>
+          <th>
+            구분
+            <button type="button" class="c-tip-btn"
+                    data-tooltip-title="갑구 vs 을구"
+                    data-tooltip="갑구는 소유권과 관련된 사항(소유권이전, 압류, 가압류, 가처분, 경매개시결정)이 적히고, 을구는 소유권 이외의 담보·용익권리(근저당권, 전세권, 지상권)가 적힙니다.">?</button>
+          </th>
           <th>접수일자</th>
           <th>권리종류</th>
           <th>권리자</th>

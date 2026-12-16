@@ -29,6 +29,8 @@ class Command(BaseCommand):
 
         # 정적 CSS / JS 복사
         shutil.copy2(Path(settings.BASE_DIR) / 'static' / 'css' / 'report.css', out_dir / 'static' / 'css' / 'report.css')
+        shutil.copy2(Path(settings.BASE_DIR) / 'static' / 'css' / 'components.css', out_dir / 'static' / 'css' / 'components.css')
+        shutil.copy2(Path(settings.BASE_DIR) / 'static' / 'js' / 'components.js', out_dir / 'static' / 'js' / 'components.js')
         shutil.copy2(Path(settings.BASE_DIR) / 'static' / 'js' / 'dashboard.js', out_dir / 'static' / 'js' / 'dashboard.js')
 
         client = Client()
@@ -293,13 +295,15 @@ class Command(BaseCommand):
     container.innerHTML =
       '<div id="dividend-assumed-hidden" data-assumed="' + totalAssumed + '" style="display:none;"></div>' +
       '<div class="grid-3col" style="margin-bottom:14px;">' +
-        '<div class="stat-card"><div class="stat-label">배당 가능 재원 (집행비용 차감 후)</div><div class="stat-val">' + krwFmt(pool) + '</div><div class="stat-sub">예상 집행비용: ' + krwFmt(execCost) + '</div></div>' +
-        '<div class="stat-card"><div class="stat-label">매수인 추가 인수보증금 합계</div><div class="stat-val" style="color:' + (totalAssumed > 0 ? '#b91c1c' : '#15803d') + ';">' + (totalAssumed > 0 ? '🔴 ' + krwFmt(totalAssumed) + ' (인수 주의)' : '🟢 0원 (추가 인수 없음)') + '</div><div class="stat-sub">실질 취득원가(입찰+인수): ' + krwFmt(bidPrice + totalAssumed) + '</div></div>' +
-        '<div class="stat-card"><div class="stat-label">배당 수령 / 미수령 권리자</div><div class="stat-val">수령 ' + recCnt + '명 / 미배당 ' + unpCnt + '명</div><div class="stat-sub">채무자(소유자) 잉여배당금: ' + krwFmt(remaining) + '</div></div>' +
+        '<div class="stat-card"><div class="stat-label">배당 가능 재원 <button type="button" class="c-tip-btn" data-tooltip-title="배당 가능 재원" data-tooltip="예상 입찰가에서 법원 경매집행비용(약 1.2%)을 먼저 뺀 뒤 실제로 채권자·임차인들에게 나누어 줄 수 있는 총 금액입니다.">?</button></div><div class="stat-val">' + krwFmt(pool) + '</div><div class="stat-sub">예상 집행비용: ' + krwFmt(execCost) + '</div></div>' +
+        '<div class="stat-card"><div class="stat-label">매수인 추가 인수보증금 <button type="button" class="c-tip-btn" data-tooltip-title="매수인 추가 인수보증금" data-tooltip="선순위 임차인이 법원에서 배당받지 못한 보증금 잔액으로, 낙찰가 외에 낙찰자가 추가로 물어주어야 하는 금액입니다.">?</button></div><div class="stat-val" style="color:' + (totalAssumed > 0 ? '#b91c1c' : '#15803d') + ';">' + (totalAssumed > 0 ? '🔴 ' + krwFmt(totalAssumed) + ' (인수 주의)' : '🟢 0원 (추가 인수 없음)') + '</div><div class="stat-sub">실질 취득원가(입찰+인수): ' + krwFmt(bidPrice + totalAssumed) + '</div></div>' +
+        '<div class="stat-card"><div class="stat-label">배당 수령 / 미수령 권리자 <button type="button" class="c-tip-btn" data-tooltip-title="법정 배당순위 요약" data-tooltip="① 경매집행비용 → ② 소액임차인 최우선변제 → ③ 당해세 → ④ 확정일자 임차인 및 근저당권 날짜순으로 배당합니다.">?</button></div><div class="stat-val">수령 ' + recCnt + '명 / 미배당 ' + unpCnt + '명</div><div class="stat-sub">채무자(소유자) 잉여배당금: ' + krwFmt(remaining) + '</div></div>' +
       '</div>' +
       '<div class="table-responsive"><table class="report-table"><thead><tr><th>구분</th><th>권리자 / 임차인</th><th>권리종류 (우선순위 기준일)</th><th>적용 배당단계</th><th class="num">청구/보증금액</th><th class="num">배당 수령액 (받는 금액)</th><th class="num">미배당액 (못 받는 금액)</th><th>소멸 / 매수인 인수</th></tr></thead><tbody>' +
       (rowsHtml || '<tr><td colspan="8" style="text-align:center;color:#57534e;padding:18px;">등록된 배당 참여 임차인 또는 등기 채권자가 없습니다.</td></tr>') +
       '</tbody></table></div>';
+
+    if (window.AuctionCustomUI) window.AuctionCustomUI.initAll(container);
 
     // ROI 계산기도 인수금 변경에 맞춰 즉시 트리거
     const ltvInp = document.getElementById('roi-ltv-pct');
@@ -363,6 +367,9 @@ class Command(BaseCommand):
       resetLink.addEventListener('click', function (e) {{
         e.preventDefault();
         form.reset();
+        if (window.AuctionCustomUI) {{
+          form.querySelectorAll('select').forEach(s => window.AuctionCustomUI.syncSelect(s));
+        }}
         document.querySelectorAll('.case-card-item').forEach(c => c.style.display = '');
       }});
     }}

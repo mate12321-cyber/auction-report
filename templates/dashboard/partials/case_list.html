@@ -11,7 +11,9 @@
       <span class="case-cat-tag">{{ item.get_category_display }}</span>
       {{ item.property.bldg_name|default:item.property.road_addr }}
     </div>
-    <span class="grade-pill grade-{{ item.property.location_grade }}" title="입지 {{ item.property.location_grade }}등급">
+    <span class="grade-pill grade-{{ item.property.location_grade }}"
+          data-tooltip-title="입지 {{ item.property.location_grade }}등급 ({{ item.property.location_total_score }}점)"
+          data-tooltip="교통(역세권)·학군·상권·도로/지형 4개 항목을 100점 만점으로 평가한 종합 입지 등급입니다. (S: 88점↑, A: 78점↑, B: 65점↑, C: 65점 미만)">
       {{ item.property.location_grade }}
     </span>
   </div>

@@ -15,7 +15,12 @@
     <div class="kpi-strip" aria-label="요약 지표">
       <div class="kpi-chip">활성 모니터링 <strong>{{ total_count }}건</strong></div>
       <div class="kpi-chip">금주 매각 <strong>{{ this_week_count }}건</strong></div>
-      <div class="kpi-chip">클린 S·A 추천 <strong>{{ clean_grade_a_count }}건</strong></div>
+      <div class="kpi-chip">
+        클린 S·A 추천 <strong>{{ clean_grade_a_count }}건</strong>
+        <button type="button" class="c-tip-btn"
+                data-tooltip-title="클린 S·A 추천 물건"
+                data-tooltip="선순위 인수권리와 위반건축물이 전혀 없고, 교통·학군·상권·도로 종합 입지 등급이 S등급 또는 A등급인 우량 경매 물건 수입니다.">?</button>
+      </div>
       <div class="kpi-chip">
         아파트 <strong>{{ category_counts.APT }}</strong> ·
         빌라 <strong>{{ category_counts.VILLA }}</strong> ·
@@ -25,42 +30,45 @@
     </div>
   </div>
 
-  <!-- 다중 지역(TargetRegion/lawd_cd) 및 정밀 조건 필터 바 -->
+  <!-- 다중 지역(TargetRegion/lawd_cd) 및 정밀 조건 커스텀 드롭다운 필터 바 -->
   <form id="top-filter-form" class="filter-bar" method="get" action="{% url 'dashboard:index' %}">
-    <select name="lawd_cd" aria-label="관할법원 및 지역 필터">
+    <select name="lawd_cd" class="custom-select" aria-label="관할법원 및 지역 선택">
       <option value="">전체 활성 지역 (관할법원/시군구)</option>
       {% for reg in active_regions %}
         <option value="{{ reg.lawd_cd }}" {% if filters.lawd_cd == reg.lawd_cd %}selected{% endif %}>
-          [{{ reg.court_name }}] {{ reg.sido }} {{ reg.sigungu }} ({{ reg.lawd_cd }})
+          [{{ reg.court_name }}] {{ reg.sido }} {{ reg.sigungu }}
         </option>
       {% endfor %}
     </select>
 
-    <select name="category" aria-label="용도 필터">
+    <select name="category" class="custom-select" aria-label="물건 용도 선택">
       <option value="">전체 용도 (4대 수익·주거형)</option>
       <option value="APT" {% if filters.category == 'APT' %}selected{% endif %}>아파트</option>
-      <option value="VILLA" {% if filters.category == 'VILLA' %}selected{% endif %}>빌라(연립/다세대)</option>
+      <option value="VILLA" {% if filters.category == 'VILLA' %}selected{% endif %}>빌라 (연립/다세대)</option>
       <option value="MULTI_HOUSE" {% if filters.category == 'MULTI_HOUSE' %}selected{% endif %}>다가구주택</option>
-      <option value="COMMERCIAL_HOUSE" {% if filters.category == 'COMMERCIAL_HOUSE' %}selected{% endif %}>근린주택(상가주택)</option>
+      <option value="COMMERCIAL_HOUSE" {% if filters.category == 'COMMERCIAL_HOUSE' %}selected{% endif %}>근린주택 (상가주택)</option>
     </select>
 
-    <select name="min_fail" aria-label="유찰횟수 필터">
+    <select name="min_fail" class="custom-select" aria-label="최소 유찰횟수 선택">
       <option value="">유찰횟수 전체</option>
       <option value="1" {% if filters.min_fail == '1' %}selected{% endif %}>1회 이상 유찰</option>
       <option value="2" {% if filters.min_fail == '2' %}selected{% endif %}>2회 이상 유찰</option>
       <option value="3" {% if filters.min_fail == '3' %}selected{% endif %}>3회 이상 유찰</option>
     </select>
 
-    <select name="min_grade" aria-label="최소 입지등급 필터">
+    <select name="min_grade" class="custom-select" aria-label="최소 입지등급 선택">
       <option value="">입지등급 전체</option>
-      <option value="S" {% if filters.min_grade == 'S' %}selected{% endif %}>S등급만</option>
-      <option value="A" {% if filters.min_grade == 'A' %}selected{% endif %}>A등급 이상</option>
-      <option value="B" {% if filters.min_grade == 'B' %}selected{% endif %}>B등급 이상</option>
+      <option value="S" {% if filters.min_grade == 'S' %}selected{% endif %}>S등급만 보기</option>
+      <option value="A" {% if filters.min_grade == 'A' %}selected{% endif %}>A등급 이상 보기</option>
+      <option value="B" {% if filters.min_grade == 'B' %}selected{% endif %}>B등급 이상 보기</option>
     </select>
 
     <label class="filter-check">
       <input type="checkbox" name="exclude_risk" value="1" {% if filters.exclude_risk %}checked{% endif %}>
-      <span>위험물건 제외 (인수권리·위반건축물·사도 제외)</span>
+      <span>위험물건 제외</span>
+      <button type="button" class="c-tip-btn"
+              data-tooltip-title="위험물건 제외 필터"
+              data-tooltip="체크하시면 ① 낙찰자가 보증금을 떠안는 선순위 인수권리 물건, ② 이행강제금 위험이 있는 위반건축물(불법증축), ③ 개인 소유 도로(사도/맹지) 물건을 목록에서 한 번에 걸러냅니다.">?</button>
     </label>
 
     <input type="text" name="q" value="{{ filters.q }}" placeholder="사건번호 / 도로명 / 건물명 검색">
