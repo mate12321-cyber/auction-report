@@ -512,7 +512,7 @@ body {
   margin-top: 10px;
 }
 
-/* 카카오 미니맵 & 레이더 차트 */
+/* 네이버 미니맵 & 레이더 차트 */
 .spatial-visual-grid {
   display: grid;
   grid-template-columns: 1.35fr 1fr;
@@ -523,14 +523,32 @@ body {
 .minimap-box {
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #eef2ff;
-  min-height: 220px;
+  background: #ecfdf5;
+  min-height: 240px;
   position: relative;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   min-width: 0;
+}
+
+.naver-map-viewport {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 190px;
+}
+
+.btn-naver-land {
+  background: #03c75a;
+  color: #ffffff;
+  border-color: #02b350;
+  text-decoration: none;
+}
+
+.btn-naver-land:hover {
+  background: #029f48;
+  color: #ffffff;
 }
 
 .minimap-action-bar {

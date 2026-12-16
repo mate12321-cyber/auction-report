@@ -259,43 +259,98 @@ class RealTradeMarketService:
 
 
 # ==============================================================================
-# 2. 지형·도시계획·도로·노후도 분석 엔진 (카카오 로컬 + GIS 노후도 + 토지이용계획)
+# 2. 지형·도시계획·도로·노후도 분석 엔진 (네이버 클라우드 지오코딩 + 네이버 지역검색 + GIS 노후도)
 # ==============================================================================
 class SpatialAndUrbanPlanService:
     """
-    - 카카오 로컬 API: 전철역 거리(m) 및 도보시간(시속 4km = 분당 약 67m 기준), 시장·마트·학교·버스정류장 인접 태그
+    - NCP Geocoding API: 도로명/지번 주소 -> 정밀 위경도(WGS84) 변환
+    - 네이버 지역 검색 API: 전철역 거리(m) 및 도보시간(시속 4km = 분당 약 67m 기준), 시장·마트·학교·버스정류장 인접 태그
     - GIS 건물통합정보/건축물대장 일괄 조회: 반경 500m 내 노후 건축물 비율(%)
     - 토지이용계획/토지특성정보 + 감정평가서 교차검증: 재개발·재건축·모아타운 여부, 지형 고저, 필지 형상, 도로 폭(m), 공도 vs 사도 판별
     """
 
-    def analyze_kakao_poi(self, prop: Property) -> dict:
-        cache_key = f"kakao_poi:{prop.unique_addr_hash}"
+    def geocode_via_naver_cloud(self, prop: Property) -> tuple[float | None, float | None]:
+        """NCP Maps Geocoding API가 설정되어 있으면 도로명/지번 주소를 정밀 위경도로 변환한다."""
+        ncp_id = getattr(settings, 'NCP_MAP_CLIENT_ID', '')
+        ncp_secret = getattr(settings, 'NCP_MAP_CLIENT_SECRET', '')
+        if not (is_real_api_key(ncp_id) and is_real_api_key(ncp_secret)):
+            return (prop.lat, prop.lng)
+
+        query_addr = prop.road_addr or prop.jibun_addr
+        if not query_addr:
+            return (prop.lat, prop.lng)
+
+        cache_key = f"ncp_geocode:{prop.unique_addr_hash}"
         cached = cache.get(cache_key)
         if cached:
             return cached
 
-        kakao_key = getattr(settings, 'KAKAO_REST_API_KEY', '')
-        if is_real_api_key(kakao_key) and prop.lat and prop.lng:
+        try:
+            resp = httpx.get(
+                'https://maps.apigw.ntruss.com/map-geocode/v2/geocode',
+                headers={
+                    'x-ncp-apigw-api-key-id': ncp_id,
+                    'x-ncp-apigw-api-key': ncp_secret,
+                    'Accept': 'application/json',
+                },
+                params={'query': query_addr},
+                timeout=5.0,
+            )
+            if resp.status_code == 200:
+                addrs = resp.json().get('addresses') or []
+                if addrs:
+                    lng = round(float(addrs[0]['x']), 6)
+                    lat = round(float(addrs[0]['y']), 6)
+                    cache.set(cache_key, (lat, lng))
+                    return (lat, lng)
+        except Exception as exc:
+            logger.warning('NCP Geocoding API 호출 실패 -> 기존 좌표 유지 (%s): %s', query_addr, exc)
+
+        return (prop.lat, prop.lng)
+
+    def analyze_naver_poi(self, prop: Property) -> dict:
+        cache_key = f"naver_poi:{prop.unique_addr_hash}"
+        cached = cache.get(cache_key)
+        if cached:
+            return cached
+
+        naver_id = getattr(settings, 'NAVER_SEARCH_CLIENT_ID', '')
+        naver_secret = getattr(settings, 'NAVER_SEARCH_CLIENT_SECRET', '')
+        if is_real_api_key(naver_id) and is_real_api_key(naver_secret) and prop.lat and prop.lng:
             try:
-                headers = {'Authorization': f'KakaoAK {kakao_key}'}
+                headers = {
+                    'X-Naver-Client-Id': naver_id,
+                    'X-Naver-Client-Secret': naver_secret,
+                }
                 resp = httpx.get(
-                    'https://dapi.kakao.com/v2/local/search/category.json',
+                    'https://openapi.naver.com/v1/search/local.json',
                     headers=headers,
-                    params={'category_group_code': 'SW8', 'x': str(prop.lng), 'y': str(prop.lat), 'radius': 2000, 'sort': 'distance'},
+                    params={'query': f'{prop.sigungu} 지하철역', 'display': 5, 'sort': 'random'},
                     timeout=5.0,
                 )
                 if resp.status_code == 200:
-                    docs = resp.json().get('documents', [])
-                    if docs:
-                        top = docs[0]
-                        dist = int(top.get('distance') or 500)
-                        walk_min = max(1, math.ceil(dist / 67.0))
-                        station_name = top.get('place_name', prop.nearest_subway_name)
-                        res = self._build_poi_payload(prop, station_name, dist, walk_min, source='LIVE_KAKAO')
+                    items = resp.json().get('items', [])
+                    best_station = None
+                    best_dist = 999999
+                    for item in items:
+                        # 네이버 Local Search mapx/mapy는 WGS84 * 1e7 정수 포맷 지원
+                        mx = float(item.get('mapx') or 0)
+                        my = float(item.get('mapy') or 0)
+                        if mx > 1_000_000_000 and my > 100_000_000:
+                            s_lng = mx / 10_000_000.0
+                            s_lat = my / 10_000_000.0
+                            d_m = int(haversine_distance_m(prop.lat, prop.lng, s_lat, s_lng))
+                            if d_m < best_dist:
+                                best_dist = d_m
+                                raw_title = str(item.get('title', '')).replace('<b>', '').replace('</b>', '').strip()
+                                best_station = raw_title
+                    if best_station and best_dist < 50000:
+                        walk_min = max(1, math.ceil(best_dist / 67.0))
+                        res = self._build_poi_payload(prop, best_station, best_dist, walk_min, source='LIVE_NAVER')
                         cache.set(cache_key, res)
                         return res
             except Exception as exc:
-                logger.warning('카카오 로컬 API 호출 실패 -> Mock Fallback 전환: %s', exc)
+                logger.warning('네이버 지역 검색 API 호출 실패 -> Mock Fallback 전환: %s', exc)
 
         # 현실적인 역세권/비역세권 차등 Mock Fallback
         if prop.building_type == 'APT':
@@ -601,8 +656,11 @@ def enrich_property_full(prop: Property, land_appraisal_hint: int = 0, total_app
     # 2. 실거래가 동적 반경/기간 비교
     market_svc.compute_and_save_market_price(prop, appraisal_hint=total_appraisal_hint)
 
-    # 3. 전철역 도보시간 및 주변 POI
-    poi_res = spatial_svc.analyze_kakao_poi(prop)
+    # 3. 네이버 클라우드 지오코딩(설정 시) 및 전철역 도보시간·주변 POI 분석
+    lat, lng = spatial_svc.geocode_via_naver_cloud(prop)
+    prop.lat, prop.lng = lat, lng
+
+    poi_res = spatial_svc.analyze_naver_poi(prop)
     prop.nearest_subway_name = poi_res['nearest_subway_name']
     prop.subway_distance_m = poi_res['subway_distance_m']
     prop.subway_walk_min = poi_res['subway_walk_min']

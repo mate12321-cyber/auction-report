@@ -118,6 +118,18 @@ def _build_case_report_context(case: AuctionCase) -> dict:
         total_monthly_rent=est_monthly,
     )
 
+    # 네이버 부동산(new.land.naver.com) 매물·호가 다이렉트 딥링크 생성 (물건 유형별 필터 자동 세팅)
+    lat_val = prop.lat or 37.4812
+    lng_val = prop.lng or 126.9527
+    if case.category == 'APT':
+        naver_land_url = f"https://new.land.naver.com/complexes?ms={lat_val},{lng_val},17&a=APT:ABYG:JGC&e=RETAIL"
+    elif case.category == 'VILLA':
+        naver_land_url = f"https://new.land.naver.com/houses?ms={lat_val},{lng_val},17&a=VL:YR&e=RETAIL"
+    elif case.category == 'MULTI_HOUSE':
+        naver_land_url = f"https://new.land.naver.com/houses?ms={lat_val},{lng_val},17&a=DDDGG:JWJT:HOJT&e=RETAIL"
+    else:
+        naver_land_url = f"https://new.land.naver.com/offices?ms={lat_val},{lng_val},17&a=SGJT:SG:SMS&e=RETAIL"
+
     return {
         'case': case,
         'prop': prop,
@@ -129,7 +141,8 @@ def _build_case_report_context(case: AuctionCase) -> dict:
         'dividend': dividend,
         'default_rents': default_rents,
         'initial_roi': initial_roi,
-        'kakao_js_api_key': getattr(settings, 'KAKAO_JS_API_KEY', ''),
+        'ncp_map_client_id': getattr(settings, 'NCP_MAP_CLIENT_ID', ''),
+        'naver_land_url': naver_land_url,
     }
 
 
@@ -177,6 +190,7 @@ def dashboard_index_view(request):
             'exclude_risk': request.GET.get('exclude_risk', '') in ('1', 'true', 'on'),
             'q': request.GET.get('q', ''),
         },
+        'ncp_map_client_id': getattr(settings, 'NCP_MAP_CLIENT_ID', ''),
     }
     if selected_case:
         context.update(_build_case_report_context(selected_case))

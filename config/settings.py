@@ -111,8 +111,11 @@ MOLIT_LAND_PRICE_API_KEY = env('MOLIT_LAND_PRICE_API_KEY', default='').strip() o
 MOLIT_LAND_PLAN_API_KEY = env('MOLIT_LAND_PLAN_API_KEY', default='').strip() or DATA_GO_KR_API_KEY
 NSDI_GIS_AGING_API_KEY = env('NSDI_GIS_AGING_API_KEY', default='').strip() or DATA_GO_KR_API_KEY
 
-KAKAO_REST_API_KEY = env('KAKAO_REST_API_KEY', default='').strip()
-KAKAO_JS_API_KEY = env('KAKAO_JS_API_KEY', default='').strip()
+# Naver Cloud Platform Maps (Web Dynamic Map / Geocoding / Panorama / Cadastral) & Naver Search API
+NCP_MAP_CLIENT_ID = env('NCP_MAP_CLIENT_ID', default='').strip()
+NCP_MAP_CLIENT_SECRET = env('NCP_MAP_CLIENT_SECRET', default='').strip()
+NAVER_SEARCH_CLIENT_ID = env('NAVER_SEARCH_CLIENT_ID', default='').strip()
+NAVER_SEARCH_CLIENT_SECRET = env('NAVER_SEARCH_CLIENT_SECRET', default='').strip()
 
 TELEGRAM_BOT_TOKEN = env('TELEGRAM_BOT_TOKEN', default='').strip()
 TELEGRAM_CHAT_ID = env('TELEGRAM_CHAT_ID', default='').strip()

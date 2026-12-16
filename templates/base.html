@@ -8,8 +8,8 @@
   <link rel="stylesheet" href="{% static 'css/report.css' %}">
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-  {% if kakao_js_api_key %}
-  <script type="text/javascript" src="//dapi.kakao.com/v2/maps/sdk.js?appkey={{ kakao_js_api_key }}&libraries=services"></script>
+  {% if ncp_map_client_id %}
+  <script type="text/javascript" src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpClientId={{ ncp_map_client_id }}&submodules=panorama,geocoder"></script>
   {% endif %}
 </head>
 <body>

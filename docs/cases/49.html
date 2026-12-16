@@ -121,7 +121,7 @@
               hx-target="#registry-and-dividend-wrapper"
               hx-swap="innerHTML"
               hx-encoding="multipart/form-data">
-          <input type="hidden" name="csrfmiddlewaretoken" value="xtPWcRRLakEZ2hjstOjPEpMptEBp8AMZrZrBdvd7NPLu0Iui2XZffbJALDfVaUSV">
+          <input type="hidden" name="csrfmiddlewaretoken" value="TpwOiKFMOd8iqsvDX2H2zf57oiUTwomxboqB0Rx49OU5kot8MaHD7EIGpYBdtdA4">
           <input type="hidden" name="format" value="html">
           <input type="hidden" name="bid_price" id="upload-form-bid-hidden" value="46922000">
           <div id="registry-pdf-dropzone" class="pdf-dropzone">
@@ -289,28 +289,37 @@
     </div>
 
     <div class="spatial-visual-grid">
-      <!-- 카카오 미니맵 (지적편집도 & 로드뷰 연동) -->
-      <div class="minimap-box" id="kakao-minimap-canvas"
-           data-lat="36.86294"
-           data-lng="127.15653"
-           data-title="에스씨그린아파트">
-        <div style="padding:14px;">
-          <div style="font-weight:800; color:#1e3a8a; margin-bottom:4px;">🗺 카카오 공간 미니맵 (위도 36.86294, 경도 127.15653)</div>
-          <div style="font-size:12px; color:#475569;">
-            충청남도 천안시 서북구 천일고2길 113-16 101동 4층402호 (신당동,에스씨그린아파트) | 20.0m 공도(국공유지) | 해당없음
-          </div>
+      <!-- 네이버 지도 JS v3 미니맵 (지적편집도 · 거리뷰 파노라마 · 네이버 부동산 매물/호가 연동) -->
+      <div class="minimap-box" id="naver-minimap-wrapper">
+        <div id="naver-minimap-canvas"
+             class="naver-map-viewport"
+             data-lat="36.86294"
+             data-lng="127.15653"
+             data-addr="충청남도 천안시 서북구 천일고2길 113-16 101동 4층402호 (신당동,에스씨그린아파트)"
+             data-title="에스씨그린아파트">
           
-          <div style="margin-top:14px; padding:10px; background:rgba(255,255,255,0.85); border-radius:6px; font-size:12px; color:#334155;">
-            현재 <code>KAKAO_JS_API_KEY</code> 미설정 상태(Mock 좌표 뷰)입니다. 아래 바로가기 버튼으로 실제 카카오맵 지적편집도 및 로드뷰를 즉시 열람할 수 있습니다.
+          <div style="padding:14px;">
+            <div style="font-weight:800; color:#047857; margin-bottom:4px;">🟢 네이버 공간 미니맵 & 네이버 부동산 연동 (위도 36.86294, 경도 127.15653)</div>
+            <div style="font-size:12px; color:#475569;">
+              충청남도 천안시 서북구 천일고2길 113-16 101동 4층402호 (신당동,에스씨그린아파트) | 20.0m 공도(국공유지) | 해당없음
+            </div>
+            <div style="margin-top:12px; padding:10px; background:rgba(255,255,255,0.9); border-radius:6px; font-size:12px; color:#334155; border:1px solid #d1fae5;">
+              <code>.env</code>에 <code>NCP_MAP_CLIENT_ID</code>를 설정하면 이 영역에 <strong>네이버 인터랙티브 지도 + 지적편집도 레이어 + 내장 거리뷰(파노라마)</strong>가 바로 렌더링됩니다.<br>
+              키가 없어도 아래 버튼으로 <strong>네이버 부동산 실시간 주변 매물·호가</strong> 및 <strong>네이버 지도</strong>를 즉시 열 수 있습니다.
+            </div>
           </div>
           
         </div>
+
+        <!-- 내장 거리뷰(Panorama) 전환 컨테이너 -->
+        <div id="naver-pano-canvas" class="naver-map-viewport" style="display:none;"></div>
+
         <div class="no-print minimap-action-bar">
-          <button type="button" id="toggle-cadastral-btn" class="btn">지적편집도 오버레이</button>
-          <a class="btn btn-primary" target="_blank" rel="noopener"
-             href="https://map.kakao.com/link/map/에스씨그린아파트,36.86294,127.15653">카카오맵 지적도 열기 ↗</a>
+          
+          <a class="btn btn-naver-land" target="_blank" rel="noopener"
+             href="https://new.land.naver.com/complexes?ms=36.86294,127.15653,17&amp;a=APT:ABYG:JGC&amp;e=RETAIL">🟢 네이버 부동산 매물·호가 ↗</a>
           <a class="btn" target="_blank" rel="noopener"
-             href="https://map.kakao.com/link/roadview/36.86294,127.15653">로드뷰 바로가기 ↗</a>
+             href="https://map.naver.com/p/search/%EC%B6%A9%EC%B2%AD%EB%82%A8%EB%8F%84%20%EC%B2%9C%EC%95%88%EC%8B%9C%20%EC%84%9C%EB%B6%81%EA%B5%AC%20%EC%B2%9C%EC%9D%BC%EA%B3%A02%EA%B8%B8%20113-16%20101%EB%8F%99%204%EC%B8%B5402%ED%98%B8%20%28%EC%8B%A0%EB%8B%B9%EB%8F%99%2C%EC%97%90%EC%8A%A4%EC%94%A8%EA%B7%B8%EB%A6%B0%EC%95%84%ED%8C%8C%ED%8A%B8%29">🗺 네이버 지도·거리뷰 열기 ↗</a>
         </div>
       </div>
 

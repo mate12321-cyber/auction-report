@@ -91,7 +91,7 @@
               hx-target="#registry-and-dividend-wrapper"
               hx-swap="innerHTML"
               hx-encoding="multipart/form-data">
-          <input type="hidden" name="csrfmiddlewaretoken" value="I31YYZ2K6x0E1RbdWlN2mTcPLHdSWTcyCzDDZDo6J279Zim3vutsXF903GRoYdiu">
+          <input type="hidden" name="csrfmiddlewaretoken" value="LO4R4C3alwmSESkPhsuW0HXUSFiwMedv3NYEMJVsG78FyOik6Auxy6AtTlZQJ3r2">
           <input type="hidden" name="format" value="html">
           <input type="hidden" name="bid_price" id="upload-form-bid-hidden" value="238720000">
           <div id="registry-pdf-dropzone" class="pdf-dropzone">
@@ -263,28 +263,37 @@
     </div>
 
     <div class="spatial-visual-grid">
-      <!-- 카카오 미니맵 (지적편집도 & 로드뷰 연동) -->
-      <div class="minimap-box" id="kakao-minimap-canvas"
-           data-lat="37.47591"
-           data-lng="126.92392"
-           data-title="우성아트빌">
-        <div style="padding:14px;">
-          <div style="font-weight:800; color:#1e3a8a; margin-bottom:4px;">🗺 카카오 공간 미니맵 (위도 37.47591, 경도 126.92392)</div>
-          <div style="font-size:12px; color:#475569;">
-            서울특별시 관악구 신림동 610-249 우성아트빌 5층501호 | 8.0m 공도(국공유지) | 모아타운(소규모주택정비 관리지역) 후보/추진구역
-          </div>
+      <!-- 네이버 지도 JS v3 미니맵 (지적편집도 · 거리뷰 파노라마 · 네이버 부동산 매물/호가 연동) -->
+      <div class="minimap-box" id="naver-minimap-wrapper">
+        <div id="naver-minimap-canvas"
+             class="naver-map-viewport"
+             data-lat="37.47591"
+             data-lng="126.92392"
+             data-addr="서울특별시 관악구 신림동 610-249 우성아트빌 5층501호"
+             data-title="우성아트빌">
           
-          <div style="margin-top:14px; padding:10px; background:rgba(255,255,255,0.85); border-radius:6px; font-size:12px; color:#334155;">
-            현재 <code>KAKAO_JS_API_KEY</code> 미설정 상태(Mock 좌표 뷰)입니다. 아래 바로가기 버튼으로 실제 카카오맵 지적편집도 및 로드뷰를 즉시 열람할 수 있습니다.
+          <div style="padding:14px;">
+            <div style="font-weight:800; color:#047857; margin-bottom:4px;">🟢 네이버 공간 미니맵 & 네이버 부동산 연동 (위도 37.47591, 경도 126.92392)</div>
+            <div style="font-size:12px; color:#475569;">
+              서울특별시 관악구 신림동 610-249 우성아트빌 5층501호 | 8.0m 공도(국공유지) | 모아타운(소규모주택정비 관리지역) 후보/추진구역
+            </div>
+            <div style="margin-top:12px; padding:10px; background:rgba(255,255,255,0.9); border-radius:6px; font-size:12px; color:#334155; border:1px solid #d1fae5;">
+              <code>.env</code>에 <code>NCP_MAP_CLIENT_ID</code>를 설정하면 이 영역에 <strong>네이버 인터랙티브 지도 + 지적편집도 레이어 + 내장 거리뷰(파노라마)</strong>가 바로 렌더링됩니다.<br>
+              키가 없어도 아래 버튼으로 <strong>네이버 부동산 실시간 주변 매물·호가</strong> 및 <strong>네이버 지도</strong>를 즉시 열 수 있습니다.
+            </div>
           </div>
           
         </div>
+
+        <!-- 내장 거리뷰(Panorama) 전환 컨테이너 -->
+        <div id="naver-pano-canvas" class="naver-map-viewport" style="display:none;"></div>
+
         <div class="no-print minimap-action-bar">
-          <button type="button" id="toggle-cadastral-btn" class="btn">지적편집도 오버레이</button>
-          <a class="btn btn-primary" target="_blank" rel="noopener"
-             href="https://map.kakao.com/link/map/우성아트빌,37.47591,126.92392">카카오맵 지적도 열기 ↗</a>
+          
+          <a class="btn btn-naver-land" target="_blank" rel="noopener"
+             href="https://new.land.naver.com/houses?ms=37.47591,126.92392,17&amp;a=VL:YR&amp;e=RETAIL">🟢 네이버 부동산 매물·호가 ↗</a>
           <a class="btn" target="_blank" rel="noopener"
-             href="https://map.kakao.com/link/roadview/37.47591,126.92392">로드뷰 바로가기 ↗</a>
+             href="https://map.naver.com/p/search/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EA%B4%80%EC%95%85%EA%B5%AC%20%EC%8B%A0%EB%A6%BC%EB%8F%99%20610-249%20%EC%9A%B0%EC%84%B1%EC%95%84%ED%8A%B8%EB%B9%8C%205%EC%B8%B5501%ED%98%B8">🗺 네이버 지도·거리뷰 열기 ↗</a>
         </div>
       </div>
 

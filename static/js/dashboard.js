@@ -123,31 +123,88 @@
     });
   }
 
-  // 3. 카카오 미니맵 (로드뷰/지적편집도 토글 지원 + API 키 미설정 시 인터랙티브 좌표 미니맵 Fallback)
-  function initKakaoMiniMap() {
-    const mapContainer = document.getElementById('kakao-minimap-canvas');
+  // 3. 네이버 지도 JS SDK v3 (내장 지적편집도 CadastralLayer + 내장 거리뷰 Panorama + 지오코더 연동)
+  function initNaverMiniMap() {
+    const mapContainer = document.getElementById('naver-minimap-canvas');
+    const panoContainer = document.getElementById('naver-pano-canvas');
     if (!mapContainer) return;
 
     const lat = parseFloat(mapContainer.dataset.lat || '37.4812');
     const lng = parseFloat(mapContainer.dataset.lng || '126.9527');
-    const title = mapContainer.dataset.title || '대상 물건';
+    const addr = mapContainer.dataset.addr || '';
+    const title = mapContainer.dataset.title || '대상 경매 물건';
 
-    if (window.kakao && window.kakao.maps && window.kakao.maps.LatLng) {
-      const center = new window.kakao.maps.LatLng(lat, lng);
-      const map = new window.kakao.maps.Map(mapContainer, { center: center, level: 3 });
-      new window.kakao.maps.Marker({ position: center, map: map, title: title });
+    if (window.naver && window.naver.maps && window.naver.maps.LatLng) {
+      mapContainer.innerHTML = '';
+      const center = new window.naver.maps.LatLng(lat, lng);
+      const map = new window.naver.maps.Map(mapContainer, {
+        center: center,
+        zoom: 17,
+        mapTypeControl: true,
+        zoomControl: true,
+      });
+      const marker = new window.naver.maps.Marker({
+        position: center,
+        map: map,
+        title: title,
+      });
 
+      // 네이버 geocoder 서브모듈이 활성화된 경우 도로명/지번 주소로 정밀 좌표 자동 보정
+      if (addr && window.naver.maps.Service && window.naver.maps.Service.geocode) {
+        window.naver.maps.Service.geocode({ query: addr }, function (status, response) {
+          if (status === window.naver.maps.Service.Status.OK && response.v2 && response.v2.addresses && response.v2.addresses.length > 0) {
+            const item = response.v2.addresses[0];
+            const exactPos = new window.naver.maps.LatLng(parseFloat(item.y), parseFloat(item.x));
+            map.setCenter(exactPos);
+            marker.setPosition(exactPos);
+          }
+        });
+      }
+
+      // 지적편집도 레이어(naver.maps.CadastralLayer) 토글
+      const cadLayer = new window.naver.maps.CadastralLayer();
       const cadBtn = document.getElementById('toggle-cadastral-btn');
       let cadastralOn = false;
       if (cadBtn) {
         cadBtn.onclick = function () {
           cadastralOn = !cadastralOn;
           if (cadastralOn) {
-            map.addOverlayMapTypeId(window.kakao.maps.MapTypeId.USE_DISTRICT);
+            cadLayer.setMap(map);
             cadBtn.classList.add('btn-primary');
+            cadBtn.textContent = '📐 지적편집도 끄기';
           } else {
-            map.removeOverlayMapTypeId(window.kakao.maps.MapTypeId.USE_DISTRICT);
+            cadLayer.setMap(null);
             cadBtn.classList.remove('btn-primary');
+            cadBtn.textContent = '📐 지적편집도 켜기';
+          }
+        };
+      }
+
+      // 내장 네이버 거리뷰(naver.maps.Panorama) 토글
+      const panoBtn = document.getElementById('toggle-panorama-btn');
+      let panoInstance = null;
+      let panoOn = false;
+      if (panoBtn && panoContainer && window.naver.maps.Panorama) {
+        panoBtn.onclick = function () {
+          panoOn = !panoOn;
+          if (panoOn) {
+            mapContainer.style.display = 'none';
+            panoContainer.style.display = 'block';
+            panoBtn.classList.add('btn-primary');
+            panoBtn.textContent = '🗺 일반 지도로 복귀';
+            if (!panoInstance) {
+              panoInstance = new window.naver.maps.Panorama(panoContainer, {
+                position: map.getCenter(),
+                pov: { pan: -15, tilt: 0, fov: 100 },
+              });
+            } else {
+              panoInstance.setPosition(map.getCenter());
+            }
+          } else {
+            panoContainer.style.display = 'none';
+            mapContainer.style.display = 'block';
+            panoBtn.classList.remove('btn-primary');
+            panoBtn.textContent = '🚶 내장 거리뷰 전환';
           }
         };
       }
@@ -293,7 +350,7 @@
 
   function initReportComponents() {
     initLocationRadarChart();
-    initKakaoMiniMap();
+    initNaverMiniMap();
     initRegistryDropzone();
     bindSimulatorInputs();
     recalculateRoi();
