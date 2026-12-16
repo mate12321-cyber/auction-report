@@ -30,7 +30,7 @@ body {
   margin: 0;
   padding: 0;
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
   font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   background-color: var(--bg-page);
   color: var(--text-primary);
@@ -203,7 +203,7 @@ body {
 .workspace-layout {
   display: grid;
   grid-template-columns: 400px minmax(0, 1fr);
-  min-height: calc(100vh - 124px);
+  min-height: calc(100vh - var(--header-height, 124px));
   transition: grid-template-columns 0.22s ease;
 }
 
@@ -215,9 +215,9 @@ body {
   background: var(--bg-surface);
   border-right: 2px solid var(--border-color);
   overflow-y: auto;
-  max-height: calc(100vh - 124px);
+  max-height: calc(100vh - var(--header-height, 124px));
   position: sticky;
-  top: 124px;
+  top: var(--header-height, 124px);
   transition: opacity 0.18s ease;
   min-width: 0;
 }
@@ -578,6 +578,11 @@ body {
   gap: 18px;
 }
 
+.grid-2col.grid-2col--stacked,
+#report-detail-container > article > section:nth-child(3) > div.grid-2col {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .grid-3col {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -627,15 +632,14 @@ body {
 /* 데이터 테이블 (시원한 셀 여백 & 줄무늬 가독성) */
 .table-responsive {
   width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+  overflow-x: visible;
   border-radius: 8px;
   border: 1px solid var(--border-color);
 }
 
 .report-table {
   width: 100%;
-  min-width: 580px;
+  min-width: 0;
   border-collapse: collapse;
   font-size: 15.5px;
 }
@@ -657,14 +661,16 @@ body {
   color: var(--text-primary);
   font-weight: 800;
   font-size: 15px;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: keep-all;
 }
 
 .report-table td.num,
 .report-table th.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: keep-all;
 }
 
 .warning-callout {
@@ -1135,6 +1141,69 @@ body {
     width: 100%;
     text-decoration: none;
   }
+
+  .report-table {
+    font-size: 13.5px;
+  }
+
+  .report-table th,
+  .report-table td {
+    padding: 8px 6px;
+  }
+}
+
+/* 종합분석 장·단점 카드 & 법원 문서 열람 버튼 바 */
+.pros-cons-card {
+  border-radius: 10px;
+  padding: 14px 16px;
+  border: 1px solid #e7e5e4;
+  background: #fafaf9;
+}
+.pros-card {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+.cons-card {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+.pros-cons-title {
+  font-weight: 800;
+  font-size: 15px;
+  margin-bottom: 10px;
+  color: #1c1917;
+}
+.pros-cons-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pros-cons-list li {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #292524;
+}
+.pros-cons-detail {
+  font-size: 12.5px;
+  color: #57534e;
+  margin-top: 2px;
+}
+.doc-viewer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.doc-viewer-buttons .btn {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.btn-iros-link {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e40af;
+  font-weight: 700;
 }
 
 /* ==========================================================================
@@ -1203,5 +1272,10 @@ body {
   .grid-2col,
   .spatial-visual-grid {
     grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  .grid-2col.grid-2col--stacked,
+  #report-detail-container > article > section:nth-child(3) > div.grid-2col {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 }

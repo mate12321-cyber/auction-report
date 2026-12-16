@@ -31,7 +31,15 @@
   </div>
 
   <!-- 다중 지역(TargetRegion/lawd_cd) 및 정밀 조건 커스텀 드롭다운 필터 바 -->
-  <form id="top-filter-form" class="filter-bar" method="get" action="{% url 'dashboard:index' %}">
+  <form id="top-filter-form"
+        class="filter-bar"
+        method="get"
+        action="{% url 'dashboard:index' %}"
+        hx-get="{% url 'dashboard:index' %}"
+        hx-target="#master-case-list-container"
+        hx-swap="innerHTML"
+        hx-push-url="true"
+        hx-trigger="change from:select, change from:input[type=checkbox], input changed delay:300ms from:input[name=q], submit">
     <select name="lawd_cd" class="custom-select" aria-label="관할법원 및 지역 선택">
       <option value="">전체 활성 지역 (관할법원/시군구)</option>
       {% for reg in active_regions %}

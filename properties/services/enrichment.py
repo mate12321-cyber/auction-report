@@ -1,6 +1,7 @@
 import hashlib
 import logging
 import math
+import re
 from datetime import date, timedelta
 import httpx
 from django.conf import settings
@@ -373,6 +374,36 @@ class SpatialAndUrbanPlanService:
         mart_dist = deterministic_int(prop.unique_addr_hash + ':mart', 180, 680)
         school_dist = deterministic_int(prop.unique_addr_hash + ':sch', 160, 540)
         bus_dist = deterministic_int(prop.unique_addr_hash + ':bus', 65, 190)
+        conv_dist = deterministic_int(prop.unique_addr_hash + ':conv', 45, 380)
+        conv_name = 'GS25/CU 편의점'
+
+        # 네이버 지역 검색 API가 설정되어 있으면 최인접 편의점 실조회 (추후 API 키 설정 시 자동 활성화)
+        naver_id = getattr(settings, 'NAVER_SEARCH_CLIENT_ID', '')
+        naver_secret = getattr(settings, 'NAVER_SEARCH_CLIENT_SECRET', '')
+        if is_real_api_key(naver_id) and is_real_api_key(naver_secret) and prop.lat and prop.lng:
+            try:
+                resp = httpx.get(
+                    'https://openapi.naver.com/v1/search/local.json',
+                    headers={'X-Naver-Client-Id': naver_id, 'X-Naver-Client-Secret': naver_secret},
+                    params={'query': f'{prop.sigungu} {prop.eupmyeondong} 편의점'.strip(), 'display': 5, 'sort': 'random'},
+                    timeout=4.0,
+                )
+                if resp.status_code == 200:
+                    best_conv_dist = 999999
+                    for item in resp.json().get('items', []):
+                        mx = float(item.get('mapx') or 0)
+                        my = float(item.get('mapy') or 0)
+                        if mx > 1_000_000_000 and my > 100_000_000:
+                            d_m = int(haversine_distance_m(prop.lat, prop.lng, my / 10_000_000.0, mx / 10_000_000.0))
+                            if d_m < best_conv_dist:
+                                best_conv_dist = d_m
+                                conv_name = str(item.get('title', '')).replace('<b>', '').replace('</b>', '').strip() or conv_name
+                    if best_conv_dist < 10000:
+                        conv_dist = best_conv_dist
+            except Exception as exc:
+                logger.warning('네이버 편의점 검색 실패 -> Fallback 유지: %s', exc)
+
+        conv_score = 96 if conv_dist <= 100 else (88 if conv_dist <= 200 else (76 if conv_dist <= 350 else 60))
 
         tags = []
         if walk_min <= 7:
@@ -381,6 +412,8 @@ class SpatialAndUrbanPlanService:
             tags.append(f'{station_name} 도보 {walk_min}분')
         if bus_dist <= 150:
             tags.append(f'버스정류장 {bus_dist}m')
+        if conv_dist <= 200:
+            tags.append(f'편의점 도보권({conv_dist}m)')
         if school_dist <= 400:
             tags.append(f'초·중교 도보권({school_dist}m)')
         if mart_dist <= 500:
@@ -396,6 +429,7 @@ class SpatialAndUrbanPlanService:
                 'source': source,
                 'market': {'name': f'{prop.sigungu}중앙시장', 'distance_m': market_dist},
                 'mart': {'name': '이마트에브리데이/대형마트', 'distance_m': mart_dist},
+                'convenience': {'name': conv_name, 'distance_m': conv_dist, 'score': conv_score},
                 'school': {'name': f'{prop.sigungu}초등학교', 'distance_m': school_dist},
                 'bus_stop': {'name': f'{prop.sigungu}사거리 정류장', 'distance_m': bus_dist},
                 'tags': tags,
@@ -470,22 +504,71 @@ class BuildingRoomAnalyzer:
         approval_year = prop.approval_year or 2016
         total_floors = prop.total_floors or (15 if prop.building_type == 'APT' else 4)
 
+        # 엘리베이터 유무 (기존 값 유지, 미확인 시 층수·유형·준공연도 기반 추정; 추후 건축물대장 API 연동 시 실값 반영)
+        if prop.has_elevator is not None:
+            has_elevator = prop.has_elevator
+        elif prop.building_type == 'APT':
+            has_elevator = True
+        elif total_floors >= 5 or (total_floors >= 4 and approval_year >= 2016):
+            has_elevator = True
+        else:
+            has_elevator = False
+
         details = list(prop.room_details or [])
-        if not details:
-            if prop.building_type in ('APT', 'VILLA'):
-                area = prop.bldg_area_m2 or 84.9
-                details = [
-                    {
-                        'unit': '본건 전유부',
-                        'floor': f'{min(total_floors, 4)}층',
-                        'room_type': '쓰리룸',
-                        'area_m2': round(area, 2),
-                        'area_pyeong': round(area / PYEONG_DIVISOR, 2),
-                    }
-                ]
+
+        # 임차인 점유 호실 정보에서 추가 호실 추출 (기존 호실 내역이 없거나 1개뿐인 경우 보강)
+        if len(details) <= 1 and prop.pk:
+            tenant_units = []
+            seen_units = {d.get('unit') for d in details}
+            for ac in prop.auction_cases.prefetch_related('tenants').all():
+                for t in ac.tenants.all():
+                    u = (t.occupied_part or '').strip()
+                    if not u or u in seen_units or u in ('전체', '전부', '미상'):
+                        continue
+                    seen_units.add(u)
+                    m_fl = re.search(r'(\d+)\s*층', u) or re.search(r'^(\d)\d{2}호', u)
+                    fl_str = f"{m_fl.group(1)}층" if m_fl else ('지하1층' if '지하' in u or '지층' in u else '1층')
+                    usage = t.usage or '주거'
+                    rtype = '근린상가' if '상가' in usage or '점포' in usage else ('투룸' if t.deposit >= 50_000_000 else '원룸')
+                    est_m2 = 42.0 if rtype == '투룸' else (55.0 if rtype == '근린상가' else 24.8)
+                    tenant_units.append({
+                        'unit': u,
+                        'floor': fl_str,
+                        'room_type': rtype,
+                        'area_m2': est_m2,
+                        'area_pyeong': round(est_m2 / PYEONG_DIVISOR, 2),
+                    })
+            if tenant_units:
+                if len(details) == 1 and details[0].get('unit') in ('본건 전유부', ''):
+                    details = tenant_units
+                else:
+                    details.extend(tenant_units)
+
+        if len(details) <= 1:
+            area = prop.bldg_area_m2 or 84.9
+            if prop.building_type == 'APT':
+                # 아파트는 전용면적 기반 내부 공간(방/거실/욕실) 및 본건 호실 구성 표기
+                if area >= 80:
+                    details = [
+                        {'unit': '본건 (안방·침실3)', 'floor': f'{min(total_floors, 7)}층', 'room_type': '쓰리룸', 'area_m2': round(area * 0.58, 2), 'area_pyeong': round((area * 0.58) / PYEONG_DIVISOR, 2)},
+                        {'unit': '본건 (거실·주방·욕실2)', 'floor': f'{min(total_floors, 7)}층', 'room_type': '쓰리룸', 'area_m2': round(area * 0.42, 2), 'area_pyeong': round((area * 0.42) / PYEONG_DIVISOR, 2)},
+                    ]
+                else:
+                    details = [
+                        {'unit': '본건 (안방·침실2)', 'floor': f'{min(total_floors, 5)}층', 'room_type': '투룸', 'area_m2': round(area * 0.60, 2), 'area_pyeong': round((area * 0.60) / PYEONG_DIVISOR, 2)},
+                        {'unit': '본건 (거실·주방·욕실)', 'floor': f'{min(total_floors, 5)}층', 'room_type': '투룸', 'area_m2': round(area * 0.40, 2), 'area_pyeong': round((area * 0.40) / PYEONG_DIVISOR, 2)},
+                    ]
+            elif prop.building_type == 'VILLA':
+                # 빌라/다세대는 층수 기반 표준 호실 구성 보강
+                floors_cnt = max(2, min(total_floors, 5))
+                details = []
+                for fl in range(2, floors_cnt + 1):
+                    details.append({'unit': f'{fl}01호', 'floor': f'{fl}층', 'room_type': '투룸', 'area_m2': round(max(36.0, area * 0.5), 2), 'area_pyeong': round(max(36.0, area * 0.5) / PYEONG_DIVISOR, 2)})
+                    details.append({'unit': f'{fl}02호', 'floor': f'{fl}층', 'room_type': '쓰리룸', 'area_m2': round(max(52.0, area * 0.7), 2), 'area_pyeong': round(max(52.0, area * 0.7) / PYEONG_DIVISOR, 2)})
             else:
-                # 건축물대장 층별개요 Fallback 생성
+                # 다가구/상가주택 건축물대장 층별개요 Fallback 생성
                 details = [
+                    {'unit': '101호(상가)' if prop.building_type == 'COMMERCIAL_HOUSE' else '101호', 'floor': '1층', 'room_type': '근린상가' if prop.building_type == 'COMMERCIAL_HOUSE' else '원룸', 'area_m2': 48.5 if prop.building_type == 'COMMERCIAL_HOUSE' else 24.8, 'area_pyeong': round((48.5 if prop.building_type == 'COMMERCIAL_HOUSE' else 24.8) / PYEONG_DIVISOR, 2)},
                     {'unit': '201호', 'floor': '2층', 'room_type': '원룸', 'area_m2': 24.8, 'area_pyeong': round(24.8 / PYEONG_DIVISOR, 2)},
                     {'unit': '202호', 'floor': '2층', 'room_type': '원룸', 'area_m2': 24.8, 'area_pyeong': round(24.8 / PYEONG_DIVISOR, 2)},
                     {'unit': '301호', 'floor': '3층', 'room_type': '투룸', 'area_m2': 44.6, 'area_pyeong': round(44.6 / PYEONG_DIVISOR, 2)},
@@ -538,6 +621,7 @@ class BuildingRoomAnalyzer:
         return {
             'approval_year': approval_year,
             'total_floors': total_floors,
+            'has_elevator': has_elevator,
             'room_summary': summary,
             'room_details': normalized_details,
         }
@@ -579,18 +663,24 @@ class LocationScoringEngine:
         else:
             edu_100 = 60
 
-        # 3) 상권/생활편의 (대형마트 + 전통시장 거리)
+        # 3) 상권/생활편의 (대형마트 + 전통시장 + 편의점 거리 반영)
         mart_m = poi.get('mart', {}).get('distance_m', 500)
         market_m = poi.get('market', {}).get('distance_m', 600)
+        conv_m = poi.get('convenience', {}).get('distance_m', 250)
         best_shop = min(mart_m, market_m)
         if best_shop <= 250:
-            comm_100 = 94
+            base_comm = 94
         elif best_shop <= 450:
-            comm_100 = 85
+            base_comm = 85
         elif best_shop <= 700:
-            comm_100 = 74
+            base_comm = 74
         else:
-            comm_100 = 62
+            base_comm = 62
+
+        conv_100 = poi.get('convenience', {}).get('score') or (
+            96 if conv_m <= 100 else (88 if conv_m <= 200 else (76 if conv_m <= 350 else 60))
+        )
+        comm_100 = int(round((base_comm * 0.65) + (conv_100 * 0.35)))
 
         # 4) 도로/지형 (도로 폭, 공도/사도, 경사도, 필지 형상)
         road_100 = 75
@@ -680,6 +770,7 @@ def enrich_property_full(prop: Property, land_appraisal_hint: int = 0, total_app
     room_res = room_svc.analyze_building_and_rooms(prop)
     prop.approval_year = room_res['approval_year']
     prop.total_floors = room_res['total_floors']
+    prop.has_elevator = room_res['has_elevator']
     prop.room_summary = room_res['room_summary']
     prop.room_details = room_res['room_details']
 

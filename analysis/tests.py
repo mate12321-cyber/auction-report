@@ -167,3 +167,43 @@ class Phase4RightsDividendAndPdfTest(TestCase):
         holders = [r['holder'] for r in data['dividend']['all_rows']]
         self.assertIn('주식회사신한은행', holders)
         self.assertIn('서울보증보험주식회사', holders)
+
+    def test_new_requirements_comprehensive_and_pdfs(self):
+        from properties.services.enrichment import enrich_property_full
+
+        enrich_property_full(self.prop, total_appraisal_hint=self.case.appraisal_price)
+        self.prop.refresh_from_db()
+
+        # 4) 편의점 POI 및 입지점수 반영
+        self.assertIn('convenience', self.prop.poi_summary)
+        self.assertIn('score', self.prop.poi_summary['convenience'])
+
+        # 6) 호실 상세 분석 (다수 호실 생성 및 승강기 추정)
+        self.assertGreater(self.prop.room_summary.get('total', 0), 1)
+        self.assertGreater(len(self.prop.room_details), 1)
+        self.assertIsNotNone(self.prop.has_elevator)
+
+        # 3) 법원 문서 4종 PDF 열람 엔드포인트 검증
+        for doc_type in ('appraisal', 'spec', 'survey', 'delivery'):
+            pdf_url = reverse('analysis:court_document_pdf', args=[self.case.id, doc_type])
+            resp = self.client.get(pdf_url)
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp['Content-Type'], 'application/pdf')
+            self.assertTrue(resp.content.startswith(b'%PDF-'))
+
+        # 1, 2, 5, 7) 대시보드 리포트 HTML 렌더링 검증 (권리요약, 종합분석, 네이버 직결, 원 단위 입찰)
+        report_url = reverse('dashboard:case_report_partial', args=[self.case.id])
+        r = self.client.get(report_url)
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode('utf-8')
+        self.assertIn('임차 세대수', html)
+        self.assertIn('0. 종합분석 결과', html)
+        self.assertIn('sim-bid-price-input', html)
+        self.assertIn('iros.go.kr', html)
+        self.assertIn('ms=', html)
+
+        # 7) 원 단위 콤마 입찰가 배당 시뮬레이터 파라미터 검증
+        div_url = reverse('analysis:simulate_dividend', args=[self.case.id])
+        r_div = self.client.get(div_url, {'bid_price': '712,345,678'})
+        self.assertEqual(r_div.status_code, 200)
+        self.assertEqual(r_div.json()['bid_price'], 712_345_678)

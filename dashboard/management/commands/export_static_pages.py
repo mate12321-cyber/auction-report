@@ -129,9 +129,11 @@ class Command(BaseCommand):
             '</div>'
         )
         idx_html = idx_html.replace('<body>', f'<body>\n  {banner_note}', 1)
-        idx_html = idx_html.replace(
-            '<script src="./static/js/dashboard.js"></script>',
-            '<script src="./static/js/dashboard.js"></script>\n  <script src="./static/js/pages_adapter.js"></script>',
+        idx_html = re.sub(
+            r'(<script src="\./static/js/dashboard\.js(?:\?[^"]*)?"></script>)',
+            r'\1\n  <script src="./static/js/pages_adapter.js?v=20261216"></script>',
+            idx_html,
+            count=1,
         )
 
         (out_dir / 'index.html').write_text(idx_html, encoding='utf-8')

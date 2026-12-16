@@ -382,7 +382,22 @@
     recalculateRoi();
   }
 
+  function syncStickyHeaderOffset() {
+    const header = document.querySelector('.top-header');
+    if (!header) return;
+    const update = function () {
+      document.documentElement.style.setProperty('--header-height', header.offsetHeight + 'px');
+    };
+    update();
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(update).observe(header);
+    } else {
+      window.addEventListener('resize', update);
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
+    syncStickyHeaderOffset();
     initSidebarAndMobileFilterToggle();
     initReportComponents();
 

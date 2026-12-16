@@ -1,5 +1,5 @@
 import json
-from django.http import JsonResponse, HttpResponseBadRequest
+from django.http import JsonResponse, HttpResponseBadRequest, HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_GET, require_POST
 from auctions.models import AuctionCase
@@ -8,6 +8,7 @@ from analysis.services.rights_and_dividend import (
     parse_registry_pdf_and_save,
 )
 from analysis.services.roi_calculator import calculate_roi_metrics
+from analysis.services.court_doc_pdf import COURT_DOC_TITLES, generate_court_document_pdf
 
 
 def _parse_int_param(raw_val, default: int = 0) -> int:
@@ -107,3 +108,22 @@ def simulate_roi_api_view(request, case_id: int):
         total_monthly_rent=_parse_int_param(payload.get('total_monthly_rent'), default=0),
     )
     return JsonResponse(metrics)
+
+
+@require_GET
+def court_document_pdf_view(request, case_id: int, doc_type: str):
+    """감정평가서/물건명세서/현황조사서/송달내역 수집 데이터 기반 표준 양식 PDF 열람"""
+    if doc_type not in COURT_DOC_TITLES:
+        return HttpResponseBadRequest('지원하지 않는 문서 유형입니다.')
+
+    case = get_object_or_404(
+        AuctionCase.objects.select_related('property', 'region').prefetch_related(
+            'tenants', 'schedules', 'registry_records'
+        ),
+        pk=case_id,
+    )
+    pdf_bytes = generate_court_document_pdf(case, doc_type)
+    filename = f"{case.case_no}_{doc_type}.pdf"
+    response = HttpResponse(pdf_bytes, content_type='application/pdf')
+    response['Content-Disposition'] = f'inline; filename="{filename}"'
+    return response

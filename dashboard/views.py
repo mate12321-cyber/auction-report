@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, render
 from auctions.models import TargetRegion, AuctionCase
 from analysis.services.rights_and_dividend import simulate_dividend_distribution
 from analysis.services.roi_calculator import calculate_roi_metrics
+from analysis.services.comprehensive_analysis import build_comprehensive_pros_cons
 
 
 GRADE_FILTER_MAP = {
@@ -118,24 +119,46 @@ def _build_case_report_context(case: AuctionCase) -> dict:
         total_monthly_rent=est_monthly,
     )
 
-    # 네이버 부동산(new.land.naver.com) 매물·호가 다이렉트 딥링크 생성 (물건 유형별 필터 자동 세팅)
+    # 권리분석 임차인 요약 (세대수, 총 보증금, 총 월세, 대항력 유무)
+    tenants_list = list(case.tenants.all())
+    senior_count = sum(1 for t in tenants_list if t.is_senior)
+    tenant_summary = {
+        'count': len(tenants_list),
+        'total_deposit': sum(t.deposit for t in tenants_list),
+        'total_monthly_rent': sum(t.monthly_rent for t in tenants_list),
+        'senior_count': senior_count,
+        'has_opposing_power': senior_count > 0,
+    }
+
+    # 종합분석 (감정가 적정성, 지형, 건물 노후도/방구성/승강기 장·단점)
+    comprehensive_analysis = build_comprehensive_pros_cons(case, prop, market_sale)
+
+    # 네이버 부동산(new.land.naver.com) 매물·호가 다이렉트 딥링크 생성 (건물 최대 확대 줌 19 및 단지번호 직결)
     lat_val = prop.lat or 37.4812
     lng_val = prop.lng or 126.9527
     if case.category == 'APT':
-        naver_land_url = f"https://new.land.naver.com/complexes?ms={lat_val},{lng_val},17&a=APT:ABYG:JGC&e=RETAIL"
+        if prop.naver_land_complex_no:
+            naver_land_url = (
+                f"https://new.land.naver.com/complexes/{prop.naver_land_complex_no}"
+                f"?ms={lat_val},{lng_val},18&a=APT:ABYG:JGC&e=RETAIL"
+            )
+        else:
+            naver_land_url = f"https://new.land.naver.com/complexes?ms={lat_val},{lng_val},19&a=APT:ABYG:JGC&e=RETAIL"
     elif case.category == 'VILLA':
-        naver_land_url = f"https://new.land.naver.com/houses?ms={lat_val},{lng_val},17&a=VL:YR&e=RETAIL"
+        naver_land_url = f"https://new.land.naver.com/houses?ms={lat_val},{lng_val},19&a=VL:YR&e=RETAIL"
     elif case.category == 'MULTI_HOUSE':
-        naver_land_url = f"https://new.land.naver.com/houses?ms={lat_val},{lng_val},17&a=DDDGG:JWJT:HOJT&e=RETAIL"
+        naver_land_url = f"https://new.land.naver.com/houses?ms={lat_val},{lng_val},19&a=DDDGG:JWJT:HOJT&e=RETAIL"
     else:
-        naver_land_url = f"https://new.land.naver.com/offices?ms={lat_val},{lng_val},17&a=SGJT:SG:SMS&e=RETAIL"
+        naver_land_url = f"https://new.land.naver.com/offices?ms={lat_val},{lng_val},19&a=SGJT:SG:SMS&e=RETAIL"
 
     return {
         'case': case,
         'prop': prop,
         'market_sale': market_sale,
         'past_cases': past_cases,
-        'tenants': case.tenants.all(),
+        'tenants': tenants_list,
+        'tenant_summary': tenant_summary,
+        'comprehensive_analysis': comprehensive_analysis,
         'schedules': case.schedules.all(),
         'registry_records': case.registry_records.all(),
         'dividend': dividend,

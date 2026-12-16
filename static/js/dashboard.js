@@ -222,15 +222,23 @@
     }
   }
 
-  // 4. 실시간 입찰가(만원 단위) 기준 연 수익률(ROI / Cap Rate) 자동 계산기
+  // 4. 실시간 입찰가(원 단위 · 콤마 구분) 기준 연 수익률(ROI / Cap Rate) 자동 계산기
+  function formatCommaNumber(num) {
+    return Math.max(0, Math.round(Number(num) || 0)).toLocaleString('ko-KR');
+  }
+
   function getBidPriceWonFromInput() {
+    const rawInp = document.getElementById('sim-bid-price-input');
+    if (rawInp) {
+      const cleaned = String(rawInp.value || '').replace(/[^\d]/g, '');
+      return Number(cleaned) || 0;
+    }
     const manInp = document.getElementById('sim-bid-price-man-input');
     if (manInp) {
       const manVal = Number(String(manInp.value).replace(/,/g, '')) || 0;
       return Math.max(0, Math.round(manVal * 10000));
     }
-    const rawInp = document.getElementById('sim-bid-price-input');
-    return Number((rawInp ? rawInp.value : '0').replace(/,/g, '')) || 0;
+    return 0;
   }
 
   function recalculateRoi() {
@@ -348,30 +356,59 @@
       inp.addEventListener('input', recalculateRoi);
     });
 
-    // 만원 단위 큰 조절 버튼 (-1,000만 / +1,000만 / +5,000만 / 최저가로 초기화)
-    document.querySelectorAll('[data-bid-man-step]').forEach(function (btn) {
-      btn.onclick = function () {
-        const manInp = document.getElementById('sim-bid-price-man-input');
-        if (!manInp) return;
-        const step = Number(btn.dataset.bidManStep);
-        if (step === 0) {
-          manInp.value = btn.dataset.minMan;
-        } else {
-          const cur = Number(String(manInp.value).replace(/,/g, '')) || 0;
-          manInp.value = Math.max(0, cur + step);
+    // 원 단위 콤마 자동 포맷팅 (커서 위치 보정)
+    const bidWonInp = document.getElementById('sim-bid-price-input');
+    const hiddenUploadBid = document.getElementById('upload-form-bid-hidden');
+    if (bidWonInp) {
+      bidWonInp.addEventListener('input', function () {
+        const prevVal = bidWonInp.value;
+        const selStart = bidWonInp.selectionStart || prevVal.length;
+        const digitsBeforeCursor = prevVal.slice(0, selStart).replace(/[^\d]/g, '').length;
+        const digitsOnly = prevVal.replace(/[^\d]/g, '');
+        const formatted = digitsOnly ? Number(digitsOnly).toLocaleString('ko-KR') : '';
+
+        if (prevVal !== formatted) {
+          bidWonInp.value = formatted;
+          // 커서 앞 숫자 개수에 맞춰 새 커서 위치 복원
+          let newPos = 0;
+          let seenDigits = 0;
+          while (newPos < formatted.length && seenDigits < digitsBeforeCursor) {
+            if (/\d/.test(formatted[newPos])) seenDigits += 1;
+            newPos += 1;
+          }
+          bidWonInp.setSelectionRange(newPos, newPos);
         }
-        manInp.dispatchEvent(new Event('input', { bubbles: true }));
-        manInp.dispatchEvent(new Event('change', { bubbles: true }));
+        if (hiddenUploadBid) {
+          hiddenUploadBid.value = getBidPriceWonFromInput();
+        }
+      });
+    }
+
+    // 원 단위 증감 버튼 (-1,000만 / +100만 / +1,000만 / +5,000만 / 최저가로 초기화)
+    document.querySelectorAll('[data-bid-won-step]').forEach(function (btn) {
+      btn.onclick = function () {
+        if (!bidWonInp) return;
+        const step = Number(btn.dataset.bidWonStep);
+        if (step === 0) {
+          bidWonInp.value = formatCommaNumber(btn.dataset.minWon);
+        } else {
+          const cur = getBidPriceWonFromInput();
+          bidWonInp.value = formatCommaNumber(Math.max(0, cur + step));
+        }
+        bidWonInp.dispatchEvent(new Event('input', { bubbles: true }));
+        bidWonInp.dispatchEvent(new Event('change', { bubbles: true }));
       };
     });
 
-    const manInp = document.getElementById('sim-bid-price-man-input');
-    const hiddenUploadBid = document.getElementById('upload-form-bid-hidden');
-    if (manInp && hiddenUploadBid) {
-      manInp.addEventListener('input', function () {
-        hiddenUploadBid.value = getBidPriceWonFromInput();
-      });
-    }
+    // 등기부등본 열람 링크 클릭 시 도로명주소 자동 복사
+    document.querySelectorAll('.btn-iros-link').forEach(function (link) {
+      link.onclick = function () {
+        const addr = link.dataset.copyAddr;
+        if (addr && navigator.clipboard) {
+          navigator.clipboard.writeText(addr).catch(function () {});
+        }
+      };
+    });
   }
 
   function initReportComponents() {
@@ -382,7 +419,22 @@
     recalculateRoi();
   }
 
+  function syncStickyHeaderOffset() {
+    const header = document.querySelector('.top-header');
+    if (!header) return;
+    const update = function () {
+      document.documentElement.style.setProperty('--header-height', header.offsetHeight + 'px');
+    };
+    update();
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(update).observe(header);
+    } else {
+      window.addEventListener('resize', update);
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
+    syncStickyHeaderOffset();
     initSidebarAndMobileFilterToggle();
     initReportComponents();
 

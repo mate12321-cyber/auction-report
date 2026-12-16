@@ -62,6 +62,15 @@ def to_manwon_int(value):
 
 
 @register.filter
+def krw_comma(value):
+    """원 단위 정수를 천단위 콤마 문자열로 변환 (예: 578,294,000)"""
+    try:
+        return f"{int(round(float(value or 0))):,}"
+    except (TypeError, ValueError):
+        return '0'
+
+
+@register.filter
 def eok_format(value, decimals=1):
     """하위 호환용 억 단위 포맷 (요청에 따라 억·만원 한글 포맷으로 위임)"""
     return format_krw_eok_man(value, suffix='원')

@@ -60,6 +60,7 @@ class Property(models.Model):
     approval_year = models.IntegerField('준공연도', null=True, blank=True)
     total_floors = models.IntegerField('총 지상층수', default=1)
     underground_floors = models.IntegerField('총 지하층수', default=0)
+    has_elevator = models.BooleanField('엘리베이터 유무', null=True, blank=True)
 
     # 방 개수 요약 및 호실별 면적 JSON
     # room_summary 예: {"total": 10, "one_room": 5, "two_room": 3, "three_room": 2, "commercial": 0}
@@ -108,6 +109,7 @@ class Property(models.Model):
 
     lat = models.FloatField('위도', null=True, blank=True)
     lng = models.FloatField('경도', null=True, blank=True)
+    naver_land_complex_no = models.CharField('네이버 부동산 단지번호', max_length=30, blank=True, default='')
     created_at = models.DateTimeField('생성일시', auto_now_add=True)
     updated_at = models.DateTimeField('수정일시', auto_now=True)
 
