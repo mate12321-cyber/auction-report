@@ -151,19 +151,19 @@ class Command(BaseCommand):
   const CASES_META = {meta_json};
   const GRADE_MAP = {{ 'S': ['S'], 'A': ['S', 'A'], 'B': ['S', 'A', 'B'], '': ['S', 'A', 'B', 'C'] }};
 
-  function comma(n) {{
-    return Math.round(Number(n) || 0).toLocaleString('ko-KR');
-  }}
-
-  function eok2(n) {{
-    return ((Number(n) || 0) / 100000000).toFixed(2) + '억';
-  }}
-
-  function manFmt(n) {{
-    const v = Math.round(Number(n) || 0);
-    if (Math.abs(v) >= 100000000) return (v / 100000000).toFixed(2) + '억';
-    if (Math.abs(v) >= 10000) return Math.round(v / 10000).toLocaleString('ko-KR') + '만';
-    return v.toLocaleString('ko-KR') + '원';
+  function krwFmt(amount, withWonSuffix = true) {{
+    const num = Math.round(Number(amount) || 0);
+    if (num === 0) return '0원';
+    const sign = num < 0 ? '-' : '';
+    const abs = Math.abs(num);
+    const totalMan = Math.round(abs / 10000);
+    if (totalMan === 0) return sign + abs.toLocaleString('ko-KR') + '원';
+    const eok = Math.floor(totalMan / 10000);
+    const remMan = totalMan % 10000;
+    const suffix = withWonSuffix ? '원' : '';
+    if (eok > 0 && remMan > 0) return sign + eok.toLocaleString('ko-KR') + '억 ' + remMan.toLocaleString('ko-KR') + '만' + suffix;
+    if (eok > 0) return sign + eok.toLocaleString('ko-KR') + '억' + suffix;
+    return sign + remMan.toLocaleString('ko-KR') + '만' + suffix;
   }}
 
   function smallTenantCap(sido) {{
@@ -272,18 +272,18 @@ class Command(BaseCommand):
 
       const stepNote = e.notes.length ? e.notes.join(', ') : (!e.has_div_req ? '배당요구 미신청' : '후순위');
       let badgeHtml = '';
-      if (isAssumed) badgeHtml = '<span class="badge badge-danger">매수인 인수 (' + manFmt(assumedAmt) + ')</span>';
-      else if (statusLabel === '전액배당') badgeHtml = '<span class="badge badge-safe">전액배당·소멸</span>';
+      if (isAssumed) badgeHtml = '<span class="badge badge-danger">🔴 매수인 인수 (' + krwFmt(assumedAmt, false) + ')</span>';
+      else if (statusLabel === '전액배당') badgeHtml = '<span class="badge badge-safe">🟢 전액배당·소멸</span>';
       else badgeHtml = '<span class="badge badge-info">' + statusLabel + '·매각소멸</span>';
 
       return '<tr>' +
         '<td>' + e.kind + '</td>' +
         '<td><strong>' + e.holder + '</strong></td>' +
-        '<td>' + e.right_type + ' <span style="color:#64748b;font-size:11.5px;">(' + e.priority_date + ')</span></td>' +
+        '<td>' + e.right_type + ' <span class="sub-date">(' + e.priority_date + ')</span></td>' +
         '<td>' + stepNote + '</td>' +
-        '<td class="num">' + comma(e.claim_amount) + '원</td>' +
-        '<td class="num" style="font-weight:700;color:#1d4ed8;">' + comma(e.received) + '원</td>' +
-        '<td class="num" style="color:' + (unpaid > 0 ? '#b45309' : '#64748b') + ';">' + comma(unpaid) + '원</td>' +
+        '<td class="num">' + krwFmt(e.claim_amount) + '</td>' +
+        '<td class="num" style="font-weight:800;color:#1e40af;">' + krwFmt(e.received) + '</td>' +
+        '<td class="num" style="color:' + (unpaid > 0 ? '#b45309' : '#57534e') + ';">' + krwFmt(unpaid) + '</td>' +
         '<td>' + badgeHtml + '</td>' +
       '</tr>';
     }}).join('');
@@ -292,13 +292,13 @@ class Command(BaseCommand):
     if (!container) return;
     container.innerHTML =
       '<div id="dividend-assumed-hidden" data-assumed="' + totalAssumed + '" style="display:none;"></div>' +
-      '<div class="grid-3col" style="margin-bottom:10px;">' +
-        '<div class="stat-card"><div class="stat-label">배당 가능 재원 (집행비용 차감 후)</div><div class="stat-val">' + comma(pool) + '원</div><div class="stat-sub">예상 집행비용: ' + comma(execCost) + '원</div></div>' +
-        '<div class="stat-card"><div class="stat-label">매수인 추가 인수보증금 합계</div><div class="stat-val" style="color:' + (totalAssumed > 0 ? '#b91c1c' : '#047857') + ';">' + (totalAssumed > 0 ? comma(totalAssumed) + '원 (인수 주의)' : '0원 (추가 인수 없음)') + '</div><div class="stat-sub">실질 취득원가(입찰+인수): ' + eok2(bidPrice + totalAssumed) + '</div></div>' +
-        '<div class="stat-card"><div class="stat-label">배당 수령 / 미수령 권리자</div><div class="stat-val">수령 ' + recCnt + '명 / 미배당 ' + unpCnt + '명</div><div class="stat-sub">채무자(소유자) 잉여배당금: ' + comma(remaining) + '원</div></div>' +
+      '<div class="grid-3col" style="margin-bottom:14px;">' +
+        '<div class="stat-card"><div class="stat-label">배당 가능 재원 (집행비용 차감 후)</div><div class="stat-val">' + krwFmt(pool) + '</div><div class="stat-sub">예상 집행비용: ' + krwFmt(execCost) + '</div></div>' +
+        '<div class="stat-card"><div class="stat-label">매수인 추가 인수보증금 합계</div><div class="stat-val" style="color:' + (totalAssumed > 0 ? '#b91c1c' : '#15803d') + ';">' + (totalAssumed > 0 ? '🔴 ' + krwFmt(totalAssumed) + ' (인수 주의)' : '🟢 0원 (추가 인수 없음)') + '</div><div class="stat-sub">실질 취득원가(입찰+인수): ' + krwFmt(bidPrice + totalAssumed) + '</div></div>' +
+        '<div class="stat-card"><div class="stat-label">배당 수령 / 미수령 권리자</div><div class="stat-val">수령 ' + recCnt + '명 / 미배당 ' + unpCnt + '명</div><div class="stat-sub">채무자(소유자) 잉여배당금: ' + krwFmt(remaining) + '</div></div>' +
       '</div>' +
       '<div class="table-responsive"><table class="report-table"><thead><tr><th>구분</th><th>권리자 / 임차인</th><th>권리종류 (우선순위 기준일)</th><th>적용 배당단계</th><th class="num">청구/보증금액</th><th class="num">배당 수령액 (받는 금액)</th><th class="num">미배당액 (못 받는 금액)</th><th>소멸 / 매수인 인수</th></tr></thead><tbody>' +
-      (rowsHtml || '<tr><td colspan="8" style="text-align:center;color:#64748b;">등록된 배당 참여 임차인 또는 등기 채권자가 없습니다.</td></tr>') +
+      (rowsHtml || '<tr><td colspan="8" style="text-align:center;color:#57534e;padding:18px;">등록된 배당 참여 임차인 또는 등기 채권자가 없습니다.</td></tr>') +
       '</tbody></table></div>';
 
     // ROI 계산기도 인수금 변경에 맞춰 즉시 트리거
@@ -307,12 +307,12 @@ class Command(BaseCommand):
   }}
 
   function bindStaticReportHandlers() {{
-    const bidInput = document.getElementById('sim-bid-price-input');
-    if (bidInput && bidInput.dataset.staticCaseId) {{
-      const caseId = bidInput.dataset.staticCaseId;
-      const handler = () => simulateDividendClient(caseId, bidInput.value);
-      bidInput.addEventListener('input', handler);
-      bidInput.addEventListener('change', handler);
+    const bidManInput = document.getElementById('sim-bid-price-man-input');
+    if (bidManInput && bidManInput.dataset.staticCaseId) {{
+      const caseId = bidManInput.dataset.staticCaseId;
+      const handler = () => simulateDividendClient(caseId, (Number(bidManInput.value) || 0) * 10000);
+      bidManInput.addEventListener('input', handler);
+      bidManInput.addEventListener('change', handler);
     }}
 
     const uploadForm = document.getElementById('registry-upload-form');

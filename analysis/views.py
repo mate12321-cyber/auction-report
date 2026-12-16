@@ -32,7 +32,10 @@ def simulate_dividend_view(request, case_id: int):
         AuctionCase.objects.select_related('property', 'region').prefetch_related('tenants', 'registry_records'),
         pk=case_id,
     )
-    bid_price = _parse_int_param(request.GET.get('bid_price'), default=case.min_price)
+    if request.GET.get('bid_price_man') is not None:
+        bid_price = _parse_int_param(request.GET.get('bid_price_man'), default=case.min_price // 10_000) * 10_000
+    else:
+        bid_price = _parse_int_param(request.GET.get('bid_price'), default=case.min_price)
     result = simulate_dividend_distribution(case, bid_price)
 
     if request.headers.get('HX-Request') or request.GET.get('format') == 'html':

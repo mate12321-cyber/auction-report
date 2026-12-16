@@ -4,42 +4,47 @@
      hx-get="{% url 'dashboard:case_report_partial' item.id %}"
      hx-target="#report-detail-container"
      hx-swap="innerHTML">
-  <div class="case-card-top">
-    <span style="font-size:11.5px; color:#64748b; font-weight:700;">
-      {{ item.region.court_name }} · {{ item.case_no }}
-    </span>
-    <span class="grade-pill grade-{{ item.property.location_grade }}" style="width:22px;height:22px;font-size:11.5px;">
+
+  <!-- [1줄] 건물명/소재지 & 입지 등급 -->
+  <div class="case-card-line1">
+    <div class="case-title">
+      <span class="case-cat-tag">{{ item.get_category_display }}</span>
+      {{ item.property.bldg_name|default:item.property.road_addr }}
+    </div>
+    <span class="grade-pill grade-{{ item.property.location_grade }}" title="입지 {{ item.property.location_grade }}등급">
       {{ item.property.location_grade }}
     </span>
   </div>
 
-  <div class="case-title">
-    [{{ item.get_category_display }}] {{ item.property.bldg_name|default:item.property.road_addr }}
-  </div>
-  <div style="font-size:12px; color:#64748b;">{{ item.property.road_addr }}</div>
-
-  <div class="case-price-row">
-    <span>감정 {{ item.total_appraisal_eok }} (토지 {{ item.land_appraisal_eok }}/건물 {{ item.bldg_appraisal_eok }})</span>
-    <strong style="color:#2563eb;">최저 {{ item.min_price_eok }} ({{ item.min_price_ratio }}%)</strong>
+  <!-- [2줄] 최저가(크고 굵게) & 감정가 대비율 -->
+  <div class="case-card-line2">
+    <span class="case-min-price">최저 {{ item.min_price|krw_readable }}</span>
+    <span class="case-appraisal-sub">감정 {{ item.appraisal_price|krw_short }} ({{ item.min_price_ratio }}%)</span>
   </div>
 
-  <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:7px;">
-    <span class="badge badge-info">유찰 {{ item.fail_count }}회 · {{ item.next_auction_date|date:"m/d" }}</span>
-    {% if item.has_assumed_right %}
-      <span class="badge badge-danger">인수권리 있음</span>
-    {% else %}
-      <span class="badge badge-safe">인수 없음</span>
-    {% endif %}
-    {% if item.property.is_violated %}
-      <span class="badge badge-danger">위반건축물</span>
-    {% endif %}
-    {% if item.property.road_ownership == 'PRIVATE' %}
-      <span class="badge badge-warn">사도접면</span>
-    {% endif %}
+  <!-- [3줄] 신호등 안전 뱃지 + 사건번호/기일 -->
+  <div class="case-card-line3">
+    <div class="case-signal-badges">
+      {% if not item.has_assumed_right and not item.property.is_violated and item.property.road_ownership == 'PUBLIC' %}
+        <span class="badge badge-safe">🟢 권리·건물 양호</span>
+      {% else %}
+        {% if item.has_assumed_right %}
+          <span class="badge badge-danger">🔴 인수권리</span>
+        {% endif %}
+        {% if item.property.is_violated %}
+          <span class="badge badge-danger">🔴 위반건축물</span>
+        {% endif %}
+        {% if item.property.road_ownership != 'PUBLIC' %}
+          <span class="badge badge-warn">🟡 사도/도로주의</span>
+        {% endif %}
+      {% endif %}
+      <span class="badge badge-info">유찰 {{ item.fail_count }}회</span>
+    </div>
+    <span class="case-meta-date">{{ item.case_no }} · {{ item.next_auction_date|date:"m/d" }}</span>
   </div>
 </div>
 {% empty %}
-<div style="padding:28px 16px; text-align:center; color:#64748b;">
-  조건에 일치하는 경매 물건이 없습니다.<br>필터를 완화하거나 <code>run_pipeline</code> 명령어로 수집을 실행하세요.
+<div style="padding:36px 20px; text-align:center; color:#57534e; font-size:16px;">
+  조건에 일치하는 경매 물건이 없습니다.<br>상단 필터를 초기화하거나 조건을 완화해 주세요.
 </div>
 {% endfor %}

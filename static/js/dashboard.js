@@ -6,18 +6,30 @@
     return window.innerWidth <= 768;
   }
 
-  function formatKoreanWon(amount) {
-    const n = Math.round(Number(amount) || 0);
-    if (Math.abs(n) >= 100000000) {
-      return (n / 100000000).toFixed(2) + '억 (' + n.toLocaleString('ko-KR') + '원)';
+  // 복잡한 '000'을 제거하고 깔끔한 한글 '억·만원' 단위로 통일 포맷팅
+  function formatKoreanEokMan(amount, withWonSuffix = true) {
+    const num = Math.round(Number(amount) || 0);
+    if (num === 0) return '0원';
+    const sign = num < 0 ? '-' : '';
+    const abs = Math.abs(num);
+    const totalMan = Math.round(abs / 10000);
+    if (totalMan === 0) {
+      return sign + abs.toLocaleString('ko-KR') + '원';
     }
-    if (Math.abs(n) >= 10000) {
-      return Math.round(n / 10000).toLocaleString('ko-KR') + '만원';
+    const eok = Math.floor(totalMan / 10000);
+    const remMan = totalMan % 10000;
+    const suffix = withWonSuffix ? '원' : '';
+
+    if (eok > 0 && remMan > 0) {
+      return sign + eok.toLocaleString('ko-KR') + '억 ' + remMan.toLocaleString('ko-KR') + '만' + suffix;
     }
-    return n.toLocaleString('ko-KR') + '원';
+    if (eok > 0) {
+      return sign + eok.toLocaleString('ko-KR') + '억' + suffix;
+    }
+    return sign + remMan.toLocaleString('ko-KR') + '만' + suffix;
   }
 
-  // 1. 좌측(모바일에서는 상단 드로어) 물건 리스트 패널 접기/펼치기 및 상태 유지
+  // 1. 좌측 물건 리스트 패널 접기/펼치기 및 상태 유지
   function updateSidebarButtonLabel(collapsed) {
     const toggleBtn = document.getElementById('sidebar-toggle-btn');
     if (!toggleBtn) return;
@@ -42,7 +54,6 @@
 
   function initSidebarAndMobileFilterToggle() {
     const savedPref = localStorage.getItem(SIDEBAR_STORAGE_KEY);
-    // 모바일 첫 진입 시에는 목록이 화면 절반을 가리지 않도록 기본적으로 접어 리포트 본문을 바로 노출
     const initialCollapsed = savedPref !== null ? savedPref === '1' : isMobileViewport();
     applySidebarState(initialCollapsed);
 
@@ -56,7 +67,6 @@
       });
     }
 
-    // 모바일 상단 검색 필터 열기/닫기 토글
     const filterBtn = document.getElementById('filter-toggle-btn');
     const filterForm = document.getElementById('top-filter-form');
     if (filterBtn && filterForm) {
@@ -75,7 +85,7 @@
     });
   }
 
-  // 2. 입지 4축 레이더 차트 (Chart.js) 초기화
+  // 2. 입지 4축 레이더 차트 (Chart.js - 50대 가독성용 13.5px 굵은 라벨)
   function initLocationRadarChart() {
     const canvas = document.getElementById('locationRadarChart');
     if (!canvas || typeof Chart === 'undefined') return;
@@ -98,10 +108,11 @@
           {
             label: '입지 분석 점수(100점 기준)',
             data: [traffic, education, commercial, roadTerrain],
-            backgroundColor: 'rgba(37, 99, 235, 0.18)',
-            borderColor: 'rgba(30, 58, 138, 0.9)',
-            pointBackgroundColor: '#2563eb',
-            borderWidth: 2,
+            backgroundColor: 'rgba(29, 78, 216, 0.20)',
+            borderColor: 'rgba(23, 37, 84, 0.95)',
+            pointBackgroundColor: '#1d4ed8',
+            pointRadius: 4,
+            borderWidth: 2.5,
           },
         ],
       },
@@ -113,7 +124,10 @@
             min: 0,
             max: 100,
             ticks: { stepSize: 25, display: false },
-            pointLabels: { font: { size: 11, weight: 'bold' } },
+            pointLabels: {
+              font: { size: 13.5, weight: '800' },
+              color: '#18181b',
+            },
           },
         },
         plugins: {
@@ -149,7 +163,6 @@
         title: title,
       });
 
-      // 네이버 geocoder 서브모듈이 활성화된 경우 도로명/지번 주소로 정밀 좌표 자동 보정
       if (addr && window.naver.maps.Service && window.naver.maps.Service.geocode) {
         window.naver.maps.Service.geocode({ query: addr }, function (status, response) {
           if (status === window.naver.maps.Service.Status.OK && response.v2 && response.v2.addresses && response.v2.addresses.length > 0) {
@@ -161,7 +174,6 @@
         });
       }
 
-      // 지적편집도 레이어(naver.maps.CadastralLayer) 토글
       const cadLayer = new window.naver.maps.CadastralLayer();
       const cadBtn = document.getElementById('toggle-cadastral-btn');
       let cadastralOn = false;
@@ -180,7 +192,6 @@
         };
       }
 
-      // 내장 네이버 거리뷰(naver.maps.Panorama) 토글
       const panoBtn = document.getElementById('toggle-panorama-btn');
       let panoInstance = null;
       let panoOn = false;
@@ -211,13 +222,27 @@
     }
   }
 
-  // 4. 실시간 입찰가 기준 연 수익률(ROI / Cap Rate) 자동 계산기
+  // 4. 실시간 입찰가(만원 단위) 기준 연 수익률(ROI / Cap Rate) 자동 계산기
+  function getBidPriceWonFromInput() {
+    const manInp = document.getElementById('sim-bid-price-man-input');
+    if (manInp) {
+      const manVal = Number(String(manInp.value).replace(/,/g, '')) || 0;
+      return Math.max(0, Math.round(manVal * 10000));
+    }
+    const rawInp = document.getElementById('sim-bid-price-input');
+    return Number((rawInp ? rawInp.value : '0').replace(/,/g, '')) || 0;
+  }
+
   function recalculateRoi() {
     const box = document.getElementById('roi-simulator-root');
     if (!box) return;
 
-    const bidInput = document.getElementById('sim-bid-price-input');
-    const bidPrice = Number((bidInput ? bidInput.value : '0').replace(/,/g, '')) || 0;
+    const bidPrice = getBidPriceWonFromInput();
+
+    const previewEl = document.getElementById('bid-korean-live-preview');
+    if (previewEl) {
+      previewEl.textContent = '= ' + formatKoreanEokMan(bidPrice, true);
+    }
 
     const assumedEl = document.getElementById('dividend-assumed-hidden');
     const assumedDeposit = Number(assumedEl ? assumedEl.dataset.assumed : (box.dataset.initialAssumed || 0)) || 0;
@@ -264,13 +289,13 @@
       if (el) el.textContent = val;
     };
 
-    setTxt('out-net-equity', formatKoreanWon(netEquity));
-    setTxt('out-loan-amount', formatKoreanWon(loanAmount) + ' (월이자 ' + formatKoreanWon(monthlyInterest) + ')');
-    setTxt('out-assumed-deposit', formatKoreanWon(assumedDeposit));
-    setTxt('out-rental-sum', '보증금 ' + formatKoreanWon(totalDeposit) + ' / 월세 ' + formatKoreanWon(totalMonthlyRent));
-    setTxt('out-monthly-cashflow', formatKoreanWon(monthlyNetCashflow));
+    setTxt('out-net-equity', formatKoreanEokMan(netEquity));
+    setTxt('out-loan-amount', formatKoreanEokMan(loanAmount) + ' (월이자 ' + formatKoreanEokMan(monthlyInterest) + ')');
+    setTxt('out-assumed-deposit', formatKoreanEokMan(assumedDeposit));
+    setTxt('out-rental-sum', '보증금 ' + formatKoreanEokMan(totalDeposit, false) + ' / 월세 ' + formatKoreanEokMan(totalMonthlyRent));
+    setTxt('out-monthly-cashflow', formatKoreanEokMan(monthlyNetCashflow));
     setTxt('out-roi-pct', roiPct + '%');
-    setTxt('out-cap-rate-pct', 'Cap Rate ' + capRatePct + '% | 연 순수익 ' + formatKoreanWon(annualNetIncome));
+    setTxt('out-cap-rate-pct', 'Cap Rate ' + capRatePct + '% · 연 순수익 ' + formatKoreanEokMan(annualNetIncome));
   }
 
   // 5. 등기부 PDF 드래그 앤 드롭 이벤트 바인딩
@@ -323,27 +348,28 @@
       inp.addEventListener('input', recalculateRoi);
     });
 
-    document.querySelectorAll('[data-bid-step]').forEach(function (btn) {
+    // 만원 단위 큰 조절 버튼 (-1,000만 / +1,000만 / +5,000만 / 최저가로 초기화)
+    document.querySelectorAll('[data-bid-man-step]').forEach(function (btn) {
       btn.onclick = function () {
-        const bidInput = document.getElementById('sim-bid-price-input');
-        if (!bidInput) return;
-        const step = Number(btn.dataset.bidStep);
+        const manInp = document.getElementById('sim-bid-price-man-input');
+        if (!manInp) return;
+        const step = Number(btn.dataset.bidManStep);
         if (step === 0) {
-          bidInput.value = btn.dataset.minPrice;
+          manInp.value = btn.dataset.minMan;
         } else {
-          const cur = Number(bidInput.value.replace(/,/g, '')) || 0;
-          bidInput.value = Math.max(0, cur + step);
+          const cur = Number(String(manInp.value).replace(/,/g, '')) || 0;
+          manInp.value = Math.max(0, cur + step);
         }
-        bidInput.dispatchEvent(new Event('input', { bubbles: true }));
-        bidInput.dispatchEvent(new Event('change', { bubbles: true }));
+        manInp.dispatchEvent(new Event('input', { bubbles: true }));
+        manInp.dispatchEvent(new Event('change', { bubbles: true }));
       };
     });
 
-    const bidInput = document.getElementById('sim-bid-price-input');
+    const manInp = document.getElementById('sim-bid-price-man-input');
     const hiddenUploadBid = document.getElementById('upload-form-bid-hidden');
-    if (bidInput && hiddenUploadBid) {
-      bidInput.addEventListener('input', function () {
-        hiddenUploadBid.value = bidInput.value;
+    if (manInp && hiddenUploadBid) {
+      manInp.addEventListener('input', function () {
+        hiddenUploadBid.value = getBidPriceWonFromInput();
       });
     }
   }
@@ -360,7 +386,6 @@
     initSidebarAndMobileFilterToggle();
     initReportComponents();
 
-    // 물건 카드 클릭 시 active 스타일 전환 + 모바일 화면에서는 목록을 자동 접고 리포트 상단으로 스크롤
     document.body.addEventListener('click', function (e) {
       const card = e.target.closest('.case-card-item');
       if (card) {

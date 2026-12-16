@@ -3,27 +3,71 @@ from django import template
 register = template.Library()
 
 
+def format_krw_eok_man(value, suffix: str = '원') -> str:
+    """
+    원 단위 정수를 50대 시인성에 최적화된 깔끔한 한글 '억·만' 단위로 통일 변환한다.
+    복잡한 '000' 나열을 제거한다.
+    예:
+      - 578,294,000 -> '5억 7,829만원'
+      - 1,500,000,000 -> '15억원'
+      - 85,000,000 -> '8,500만원'
+      - -12,500,000 -> '-1,250만원'
+      - 0 -> '0원'
+    """
+    try:
+        num = int(round(float(value or 0)))
+    except (TypeError, ValueError):
+        return '0원'
+
+    if num == 0:
+        return '0원'
+
+    sign = '-' if num < 0 else ''
+    abs_num = abs(num)
+
+    total_man = int(round(abs_num / 10_000.0))
+    if total_man == 0:
+        return f"{sign}{abs_num:,}원"
+
+    eok = total_man // 10_000
+    rem_man = total_man % 10_000
+
+    if eok > 0 and rem_man > 0:
+        return f"{sign}{eok:,}억 {rem_man:,}만{suffix}"
+    if eok > 0:
+        return f"{sign}{eok:,}억{suffix}"
+    return f"{sign}{rem_man:,}만{suffix}"
+
+
+@register.filter
+def krw_readable(value):
+    """'5억 7,829만원' 형태의 한글 억·만원 통일 필터"""
+    return format_krw_eok_man(value, suffix='원')
+
+
+@register.filter
+def krw_short(value):
+    """표/카드 공간 절약용 '5억 7,829만' 필터 ('원' 생략)"""
+    res = format_krw_eok_man(value, suffix='')
+    return res
+
+
+@register.filter
+def to_manwon_int(value):
+    """원 단위를 만원 단위 정수(입력창 기본값용)로 변환"""
+    try:
+        return int(round(float(value or 0) / 10_000.0))
+    except (TypeError, ValueError):
+        return 0
+
+
 @register.filter
 def eok_format(value, decimals=1):
-    """원 단위 정수를 '00.0억' 형태로 포맷팅"""
-    try:
-        num = float(value or 0)
-    except (TypeError, ValueError):
-        return '0.0억'
-    eok = num / 100_000_000.0
-    fmt = f"{{:.{int(decimals)}f}}억"
-    return fmt.format(eok)
+    """하위 호환용 억 단위 포맷 (요청에 따라 억·만원 한글 포맷으로 위임)"""
+    return format_krw_eok_man(value, suffix='원')
 
 
 @register.filter
 def manwon_format(value):
-    """원 단위 정수를 '0,000만' 또는 '0.00억' 형태로 가독성 좋게 표기"""
-    try:
-        num = int(value or 0)
-    except (TypeError, ValueError):
-        return '0원'
-    if abs(num) >= 100_000_000:
-        return f"{num / 100_000_000:.2f}억"
-    if abs(num) >= 10_000:
-        return f"{num // 10_000:,}만"
-    return f"{num:,}원"
+    """하위 호환용 만원 단위 포맷 (억·만원 한글 포맷으로 위임)"""
+    return format_krw_eok_man(value, suffix='원')
