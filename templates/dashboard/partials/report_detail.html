@@ -1,36 +1,122 @@
 {% load humanize korean_currency %}
 {% if case %}
-<article class="report-sheet">
+<article class="report-sheet" data-case-id="{{ case.id }}">
   <!-- 보고서 최상단 타이틀 배너 -->
   <header class="report-banner">
-    <div class="report-banner-main">
+    <div class="banner-top-row">
       <div class="banner-badges-row">
-        <span class="badge badge-info">{{ case.region.court_name }} ({{ case.court_dept }})</span>
-        <span class="badge badge-info">{{ case.case_no }} (물건 {{ case.item_no }})</span>
+        <span class="badge badge-info">{{ case.region.court_name }} · {{ case.court_dept }}</span>
+        <span class="badge badge-info">
+          {{ case.case_no }} · 물건 {{ case.item_no }}
+          <button type="button"
+                  class="copy-inline-btn no-print"
+                  data-copy-text="{{ case.case_no }}"
+                  data-copy-label="사건번호"
+                  title="사건번호 복사">복사</button>
+        </span>
         <span class="badge badge-info">{{ case.get_category_display }}</span>
-        <button type="button" class="btn no-print print-action-btn" onclick="window.print()">🖨 A4 보고서 인쇄/PDF</button>
       </div>
-      <h2>{{ prop.road_addr }} {% if prop.bldg_name %}({{ prop.bldg_name }}){% endif %}</h2>
-      <div class="banner-sub-meta">
-        지번: {{ prop.jibun_addr }} | 법정동코드: <code>{{ prop.lawd_cd }}</code> |
-        대지 <strong>{{ prop.land_area_m2 }}㎡ ({{ prop.land_area_pyeong }}평)</strong> ·
-        건물 <strong>{{ prop.bldg_area_m2 }}㎡ ({{ prop.bldg_area_pyeong }}평)</strong>
-      </div>
+      <button type="button" class="btn no-print print-action-btn" onclick="window.print()">🖨 A4 인쇄/PDF</button>
     </div>
 
-    <div class="price-highlight-box">
-      <div class="price-highlight-label">
-        최저매각가격 (감정가 대비 {{ case.min_price_ratio }}%)
-        <button type="button" class="c-tip-btn"
-                data-tooltip-title="최저매각가격 & 입찰보증금"
-                data-tooltip="이번 회차에서 입찰할 수 있는 최소 기준 금액입니다. 법원 입찰 시에는 최저매각가격의 10%(재매각 사건은 20~30%)를 입찰보증금 수표로 준비해야 합니다.">?</button>
+    <div class="report-banner-body">
+      <div class="report-banner-main">
+        <h2>
+          {{ prop.road_addr|default:prop.jibun_addr }}
+          {% if prop.bldg_name %}<span class="banner-bldg-name">{{ prop.bldg_name }}</span>{% endif %}
+        </h2>
+
+        <div class="banner-address-list">
+          <div class="banner-addr-item">
+            <span class="addr-kind-pill">도로명</span>
+            <span class="addr-text">{{ prop.road_addr|default:"-" }}</span>
+            {% if prop.road_addr %}
+            <button type="button"
+                    class="copy-inline-btn no-print"
+                    data-copy-text="{{ prop.road_addr }}"
+                    data-copy-label="도로명주소"
+                    title="도로명주소 복사">복사</button>
+            {% endif %}
+          </div>
+          <div class="banner-addr-item">
+            <span class="addr-kind-pill">지번</span>
+            <span class="addr-text">{{ prop.jibun_addr|default:"-" }}</span>
+            {% if prop.jibun_addr %}
+            <button type="button"
+                    class="copy-inline-btn no-print"
+                    data-copy-text="{{ prop.jibun_addr }}"
+                    data-copy-label="지번주소"
+                    title="지번주소 복사">복사</button>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="banner-sub-meta">
+          <span class="meta-chip">대지 <strong>{{ prop.land_area_m2 }}㎡</strong> ({{ prop.land_area_pyeong }}평)</span>
+          <span class="meta-chip">건물 <strong>{{ prop.bldg_area_m2 }}㎡</strong> ({{ prop.bldg_area_pyeong }}평)</span>
+          <span class="meta-chip">법정동코드 <code>{{ prop.lawd_cd }}</code></span>
+        </div>
       </div>
-      <div class="min-price-big">{{ case.min_price|krw_readable }}</div>
-      <div class="price-highlight-sub">
-        총 감정가 {{ case.appraisal_price|krw_readable }} · 보증금(10%) {{ case.bid_deposit|krw_readable }}
+
+      <div class="price-highlight-box">
+        <div class="price-highlight-label">
+          최저매각가격 <span class="price-ratio-pill">감정가 대비 {{ case.min_price_ratio }}%</span>
+          <button type="button" class="c-tip-btn"
+                  data-tooltip-title="최저매각가격 & 입찰보증금"
+                  data-tooltip="이번 회차에서 입찰할 수 있는 최소 기준 금액입니다. 법원 입찰 시에는 최저매각가격의 10%(재매각 사건은 20~30%)를 입찰보증금 수표로 준비해야 합니다.">?</button>
+        </div>
+        <div class="min-price-big">{{ case.min_price|krw_readable }}</div>
+        <div class="price-highlight-sub">
+          <span>감정가 {{ case.appraisal_price|krw_readable }}</span>
+          <span class="price-sub-sep">·</span>
+          <span>보증금(10%) {{ case.bid_deposit|krw_readable }}</span>
+        </div>
       </div>
     </div>
   </header>
+
+  {% if sibling_cases|length > 1 %}
+  <div class="sibling-switcher-bar no-print" aria-label="동일 사건 물건 빠른 전환">
+    <div class="sibling-switcher-label">
+      📦 <strong>{{ case.case_no }}</strong> 동일 사건 물건 (<strong>{{ sibling_cases|length }}건</strong>)
+    </div>
+    <div class="sibling-switcher-controls">
+      {% if prev_sibling %}
+        <button type="button"
+                class="btn sibling-nav-btn"
+                data-switch-case-id="{{ prev_sibling.id }}"
+                hx-get="{% url 'dashboard:case_report_partial' prev_sibling.id %}"
+                hx-target="#report-detail-container"
+                hx-swap="innerHTML">
+          ◀ 물건 {{ prev_sibling.item_no }}
+        </button>
+      {% endif %}
+
+      <select class="sibling-select"
+              aria-label="동일 사건 물건 선택"
+              onchange="if (this.value && window.htmx) { const opt = this.options[this.selectedIndex]; htmx.ajax('GET', this.value, {target: '#report-detail-container', swap: 'innerHTML'}); if (window.syncSidebarActiveCase) { window.syncSidebarActiveCase(opt.dataset.caseId); } }">
+        {% for sib in sibling_cases %}
+          <option value="{% url 'dashboard:case_report_partial' sib.id %}"
+                  data-case-id="{{ sib.id }}"
+                  {% if sib.id == case.id %}selected{% endif %}>
+            물건 {{ sib.item_no }} · {{ sib.get_category_display }} · 최저 {{ sib.min_price|krw_short }}{% if sib.property.bldg_name %} ({{ sib.property.bldg_name }}{% if sib.property.unit_label %} {{ sib.property.unit_label }}{% endif %}){% endif %}
+          </option>
+        {% endfor %}
+      </select>
+
+      {% if next_sibling %}
+        <button type="button"
+                class="btn sibling-nav-btn"
+                data-switch-case-id="{{ next_sibling.id }}"
+                hx-get="{% url 'dashboard:case_report_partial' next_sibling.id %}"
+                hx-target="#report-detail-container"
+                hx-swap="innerHTML">
+          물건 {{ next_sibling.item_no }} ▶
+        </button>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
 
   <!-- [최상단 3초 핵심 신호등 요약 카드] 50대 시인성 최우선 브리핑 -->
   <section class="traffic-summary-grid" aria-label="3초 핵심 신호등 요약">
@@ -87,7 +173,7 @@
                 data-tooltip="전철역·버스(교통 30%) + 초중고 학군(20%) + 대형마트·시장(상권 25%) + 도로폭·평지 여부(도로/지형 25%)를 합산해 S/A/B/C 등급으로 평가합니다.">?</button>
       </div>
       <div class="traffic-card-value">{{ prop.location_grade }}등급 ({{ prop.location_total_score }}점)</div>
-      <div class="traffic-card-desc">{{ prop.nearest_subway_name }} 도보 {{ prop.subway_walk_min }}분 ({{ prop.subway_distance_m }}m)</div>
+      <div class="traffic-card-desc">{{ prop.nearest_subway_name }} · {{ subway_access_desc }}</div>
     </div>
 
     <div class="traffic-card traffic-neutral">
@@ -97,44 +183,60 @@
     </div>
   </section>
 
-  <!-- [종합분석 결과] 감정가 적정성 · 지형 · 건물(노후도·방구성·승강기) 장·단점 자동 분석 -->
-  <section class="report-section">
-    <div class="section-header">
-      <h3>0. 종합분석 결과 (장·단점 핵심 요약)</h3>
-      <span class="badge badge-{{ comprehensive_analysis.verdict_tone }}">
-        {{ comprehensive_analysis.verdict }}
-      </span>
-    </div>
-    <div class="grid-2col" style="gap:14px;">
-      <div class="pros-cons-card pros-card">
-        <div class="pros-cons-title">🟢 주요 장점 ({{ comprehensive_analysis.pros|length }})</div>
-        <ul class="pros-cons-list">
-          {% for item in comprehensive_analysis.pros %}
-          <li>
-            <span class="badge badge-safe" style="font-size:11.5px; padding:2px 7px;">{{ item.category }}</span>
-            <strong>{{ item.title }}</strong>
-            <div class="pros-cons-detail">{{ item.detail }}</div>
-          </li>
-          {% endfor %}
-        </ul>
+  <!-- [섹션 1] 종합분석 결과 (장·단점 핵심 요약 · 접이식) -->
+  <section id="sec-summary" class="report-section report-section-summary">
+    <details class="summary-details">
+      <summary class="summary-toggle-bar">
+        <div class="summary-toggle-left">
+          <h3>0. 종합분석 결과</h3>
+          <span class="badge badge-{{ comprehensive_analysis.verdict_tone }}">
+            {{ comprehensive_analysis.verdict }}
+          </span>
+        </div>
+        <div class="summary-toggle-right">
+          <span class="summary-count-pill summary-count-pros">🟢 장점 {{ comprehensive_analysis.pros|length }}</span>
+          <span class="summary-count-pill summary-count-cons">🔴 유의 {{ comprehensive_analysis.cons|length }}</span>
+          <span class="summary-chevron" aria-hidden="true">▾</span>
+        </div>
+      </summary>
+
+      <div class="summary-details-body">
+        <div class="grid-2col">
+          <div class="pros-cons-card pros-card">
+            <div class="pros-cons-title">🟢 주요 장점 ({{ comprehensive_analysis.pros|length }})</div>
+            <ul class="pros-cons-list">
+              {% for item in comprehensive_analysis.pros %}
+              <li>
+                <div class="pros-cons-item-head">
+                  <span class="badge badge-safe badge-compact">{{ item.category }}</span>
+                  <strong>{{ item.title }}</strong>
+                </div>
+                <div class="pros-cons-detail">{{ item.detail }}</div>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          <div class="pros-cons-card cons-card">
+            <div class="pros-cons-title">🔴 주요 단점 · 유의사항 ({{ comprehensive_analysis.cons|length }})</div>
+            <ul class="pros-cons-list">
+              {% for item in comprehensive_analysis.cons %}
+              <li>
+                <div class="pros-cons-item-head">
+                  <span class="badge badge-danger badge-compact">{{ item.category }}</span>
+                  <strong>{{ item.title }}</strong>
+                </div>
+                <div class="pros-cons-detail">{{ item.detail }}</div>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
       </div>
-      <div class="pros-cons-card cons-card">
-        <div class="pros-cons-title">🔴 주요 단점 · 유의사항 ({{ comprehensive_analysis.cons|length }})</div>
-        <ul class="pros-cons-list">
-          {% for item in comprehensive_analysis.cons %}
-          <li>
-            <span class="badge badge-danger" style="font-size:11.5px; padding:2px 7px;">{{ item.category }}</span>
-            <strong>{{ item.title }}</strong>
-            <div class="pros-cons-detail">{{ item.detail }}</div>
-          </li>
-          {% endfor %}
-        </ul>
-      </div>
-    </div>
+    </details>
   </section>
 
-  <!-- [섹션 1] 권리분석 및 매각물건명세서 핵심 경고 요약 + 임차인 현황 + 등기부 PDF 드롭존 -->
-  <section class="report-section">
+  <!-- [섹션 2] 권리분석 및 매각물건명세서 핵심 경고 요약 + 임차인 현황 + 등기부 PDF 드롭존 -->
+  <section id="sec-rights" class="report-section">
     <div class="section-header">
       <h3>
         1. 권리분석 · 매각물건명세서 핵심 경고 요약
@@ -276,42 +378,123 @@
         </div>
       </div>
 
-      <!-- 인터넷등기소 등기부등본 PDF 드래그 앤 드롭 업로더 (hx-post) -->
-      <div class="no-print" style="min-width:0;">
-        <div class="sub-table-title">인터넷등기소 등기부등본 PDF 자동 파싱 업로더</div>
-        <form id="registry-upload-form"
-              hx-post="{% url 'analysis:upload_registry_pdf' case.id %}"
-              hx-target="#registry-and-dividend-wrapper"
-              hx-swap="innerHTML"
-              hx-encoding="multipart/form-data">
-          {% csrf_token %}
-          <input type="hidden" name="format" value="html">
-          <input type="hidden" name="bid_price" id="upload-form-bid-hidden" value="{{ case.min_price }}">
-          <div id="registry-pdf-dropzone" class="pdf-dropzone">
-            <div class="dropzone-title">📄 등기부등본 PDF 터치 업로드 / 드래그 앤 드롭</div>
-            <div class="dropzone-sub">
-              인터넷등기소 PDF를 올리면 갑구·을구(접수일·권리종류·채권최고액)를 자동 추출하여 하단 배당 시뮬레이터에 즉시 반영합니다.
+      <!-- 법원 문서 · 등기부등본 열람 및 현황조사서 요약 -->
+      <div class="no-print">
+        <div id="doc-viewer-bar-{{ case.id }}" class="doc-viewer-bar">
+            <div class="sub-table-title doc-viewer-header">
+              <span>📑 법원 문서 · 등기부등본 열람</span>
+              {% if case.original_docs_meta and case.original_docs_meta.status != 'OK' %}
+                <button type="button"
+                        class="btn btn-sm"
+                        hx-post="{% url 'analysis:fetch_court_original' case.id %}"
+                        hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+                        hx-target="#court-fetch-status-{{ case.id }}"
+                        hx-swap="innerHTML"
+                        hx-disabled-elt="this"
+                        hx-indicator="#doc-viewer-bar-{{ case.id }}">
+                  🔄 동기화 재시도
+                </button>
+              {% endif %}
             </div>
-            <input type="file" id="registry-pdf-input" name="registry_pdf" accept="application/pdf" style="display:none;">
+            <div id="court-fetch-status-{{ case.id }}"
+                 class="court-fetch-status-wrap"
+                 hidden
+                 {% if not case.original_docs_meta %}
+                 hx-post="{% url 'analysis:fetch_court_original' case.id %}"
+                 hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+                 hx-trigger="load"
+                 hx-swap="innerHTML"
+                 hx-indicator="#doc-viewer-bar-{{ case.id }}"
+                 {% endif %}></div>
+            <div class="doc-viewer-buttons">
+              {% if not case.original_docs_meta %}
+                <button type="button" class="btn doc-btn-court is-syncing" disabled title="대법원 서류 동기화 중입니다...">
+                  <span class="doc-btn-spinner" aria-hidden="true"></span>📄 감정평가서
+                </button>
+                <button type="button" class="btn doc-btn-court is-syncing" disabled title="대법원 서류 동기화 중입니다...">
+                  <span class="doc-btn-spinner" aria-hidden="true"></span>📋 물건명세서
+                </button>
+                <button type="button" class="btn doc-btn-court is-syncing" disabled title="대법원 서류 동기화 중입니다...">
+                  <span class="doc-btn-spinner" aria-hidden="true"></span>🏠 현황조사서
+                </button>
+                <button type="button" class="btn doc-btn-court is-syncing" disabled title="대법원 서류 동기화 중입니다...">
+                  <span class="doc-btn-spinner" aria-hidden="true"></span>📬 송달내역
+                </button>
+              {% else %}
+                {% if case.original_docs_meta.status == 'OK' and case.original_docs_meta.saved_docs.appraisal %}
+                  <a class="btn doc-btn-court"
+                     data-pdf-viewer="true"
+                     data-pdf-title="📄 감정평가서 · {{ case.case_no }}"
+                     href="{% url 'analysis:court_document_pdf' case.id 'appraisal' %}">
+                    <span class="doc-btn-spinner" aria-hidden="true"></span>📄 감정평가서
+                  </a>
+                {% else %}
+                  <button type="button"
+                          class="btn doc-btn-court is-unavailable"
+                          disabled
+                          title="{% if case.original_docs_meta.status != 'OK' %}대법원 동기화 실패 ({{ case.original_docs_meta.message|default:'열람 불가' }}){% else %}대법원에서 감정평가서 원본이 제공되지 않았습니다.{% endif %}">
+                    <span class="doc-btn-spinner" aria-hidden="true"></span>📄 감정평가서 <span class="doc-sub-badge">({% if case.original_docs_meta.status != 'OK' %}실패{% else %}미제공{% endif %})</span>
+                  </button>
+                {% endif %}
+
+                {% if case.original_docs_meta.status == 'OK' and case.original_docs_meta.saved_docs.spec %}
+                  <a class="btn doc-btn-court"
+                     data-pdf-viewer="true"
+                     data-pdf-title="📋 매각물건명세서 · {{ case.case_no }}"
+                     href="{% url 'analysis:court_document_pdf' case.id 'spec' %}">
+                    <span class="doc-btn-spinner" aria-hidden="true"></span>📋 물건명세서
+                  </a>
+                {% else %}
+                  <button type="button"
+                          class="btn doc-btn-court is-unavailable"
+                          disabled
+                          title="{% if case.original_docs_meta.status != 'OK' %}대법원 동기화 실패 ({{ case.original_docs_meta.message|default:'열람 불가' }}){% else %}대법원 매각물건명세서는 매각기일 7일 전 공개됩니다.{% endif %}">
+                    <span class="doc-btn-spinner" aria-hidden="true"></span>📋 물건명세서 <span class="doc-sub-badge">({% if case.original_docs_meta.status != 'OK' %}실패{% else %}미공개{% endif %})</span>
+                  </button>
+                {% endif %}
+
+                {% if case.original_docs_meta.status == 'OK' and case.original_docs_meta.saved_docs.survey %}
+                  <a class="btn doc-btn-court"
+                     data-pdf-viewer="true"
+                     data-pdf-title="🏠 현황조사서 · {{ case.case_no }}"
+                     href="{% url 'analysis:court_document_pdf' case.id 'survey' %}">
+                    <span class="doc-btn-spinner" aria-hidden="true"></span>🏠 현황조사서
+                  </a>
+                {% else %}
+                  <button type="button"
+                          class="btn doc-btn-court is-unavailable"
+                          disabled
+                          title="{% if case.original_docs_meta.status != 'OK' %}대법원 동기화 실패 ({{ case.original_docs_meta.message|default:'열람 불가' }}){% else %}대법원에서 현황조사서 원본이 제공되지 않았습니다.{% endif %}">
+                    <span class="doc-btn-spinner" aria-hidden="true"></span>🏠 현황조사서 <span class="doc-sub-badge">({% if case.original_docs_meta.status != 'OK' %}실패{% else %}미제공{% endif %})</span>
+                  </button>
+                {% endif %}
+
+                {% if case.original_docs_meta.status == 'OK' and case.original_docs_meta.saved_docs.delivery %}
+                  <a class="btn doc-btn-court"
+                     data-pdf-viewer="true"
+                     data-pdf-title="📬 송달내역 · {{ case.case_no }}"
+                     href="{% url 'analysis:court_document_pdf' case.id 'delivery' %}">
+                    <span class="doc-btn-spinner" aria-hidden="true"></span>📬 송달내역
+                  </a>
+                {% else %}
+                  <button type="button"
+                          class="btn doc-btn-court is-unavailable"
+                          disabled
+                          title="{% if case.original_docs_meta.status != 'OK' %}대법원 동기화 실패 ({{ case.original_docs_meta.message|default:'열람 불가' }}){% else %}대법원에서 송달내역 원본이 제공되지 않았습니다.{% endif %}">
+                    <span class="doc-btn-spinner" aria-hidden="true"></span>📬 송달내역 <span class="doc-sub-badge">({% if case.original_docs_meta.status != 'OK' %}실패{% else %}미제공{% endif %})</span>
+                  </button>
+                {% endif %}
+              {% endif %}
+              <a class="btn btn-iros-link" target="_blank" rel="noopener"
+                 href="https://www.iros.go.kr/"
+                 data-copy-addr="{{ prop.road_addr }}"
+                 title="클릭 시 도로명주소가 자동 복사되며 인터넷등기소로 이동합니다.">🏛 등기부 열람 ↗</a>
+              <a class="btn btn-court-link" target="_blank" rel="noopener"
+                 href="https://www.courtauction.go.kr/pgj/index.on"
+                 data-copy-case-no="{{ case.case_no }}"
+                 title="클릭 시 타경 뒤 숫자만 복사됩니다. 대법원 메인에서 [사건검색]으로 들어가 조회해 주세요. ({{ case.region.court_name }} / {{ case.case_no }})">⚖️ 대법원 사이트 ↗</a>
+            </div>
           </div>
-        </form>
-        <div class="doc-viewer-bar no-print" style="margin-top:10px;">
-          <div class="sub-table-title" style="margin-bottom:6px;">📑 법원 문서 · 등기부등본 열람</div>
-          <div class="doc-viewer-buttons">
-            <a class="btn" target="_blank" rel="noopener"
-               href="{% url 'analysis:court_document_pdf' case.id 'appraisal' %}">📄 감정평가서</a>
-            <a class="btn" target="_blank" rel="noopener"
-               href="{% url 'analysis:court_document_pdf' case.id 'spec' %}">📋 물건명세서</a>
-            <a class="btn" target="_blank" rel="noopener"
-               href="{% url 'analysis:court_document_pdf' case.id 'survey' %}">🏠 현황조사서</a>
-            <a class="btn" target="_blank" rel="noopener"
-               href="{% url 'analysis:court_document_pdf' case.id 'delivery' %}">📬 송달내역</a>
-            <a class="btn btn-iros-link" target="_blank" rel="noopener"
-               href="https://www.iros.go.kr/"
-               data-copy-addr="{{ prop.road_addr }}"
-               title="클릭 시 도로명주소가 자동 복사되며 인터넷등기소로 이동합니다.">🏛 등기부등본 열람 ↗</a>
-          </div>
-        </div>
         <div class="survey-summary-box">
           <strong>현황조사서 요약:</strong> {{ case.survey_summary|default:"현장 조사 내역 양호" }}
         </div>
@@ -319,8 +502,8 @@
     </div>
   </section>
 
-  <!-- [섹션 2] 감정가 적정성 및 동적 확장 실거래가 시세 비교 -->
-  <section class="report-section">
+  <!-- [섹션 3] 감정가 적정성 및 동적 확장 실거래가 시세 비교 -->
+  <section id="sec-market" class="report-section">
     <div class="section-header">
       <h3>2. 감정가 적정성 검토 · 공시지가 및 주변 실거래가 비교</h3>
       {% if market_sale %}
@@ -348,12 +531,20 @@
       <div class="stat-card">
         <div class="stat-label">
           국토부 개별공시지가 비교
+          {% if prop.data_sources.land_price == 'LIVE_API' %}
+            <span class="badge badge-safe" style="font-size:11.5px; padding:2px 7px;">✅ 실조회</span>
+          {% else %}
+            <span class="badge badge-warn" style="font-size:11.5px; padding:2px 7px;">⚠️ 추정치</span>
+          {% endif %}
           <button type="button" class="c-tip-btn"
                   data-tooltip-title="토지감정가 대비 공시지가 비율"
                   data-tooltip="정부 발표 공시지가가 법원 토지 감정가의 몇 % 수준인지 보여줍니다. 보통 한국 도심 주거지는 60~75% 내외이며, 이 비율이 지나치게 낮다면(예: 40% 이하) 감정가가 고평가되었을 가능성을 의심해 볼 수 있습니다.">?</button>
         </div>
         <div class="stat-val">{{ prop.official_land_price|krw_readable }}</div>
-        <div class="stat-sub">토지감정가 대비 {{ case.official_vs_land_appraisal_ratio }}% (㎡당 {{ prop.official_land_price_per_m2|krw_readable }})</div>
+        <div class="stat-sub">
+          토지감정가 대비 {{ case.official_vs_land_appraisal_ratio }}% (㎡당 {{ prop.official_land_price_per_m2|krw_readable }})
+          {% if prop.data_sources.land_price != 'LIVE_API' %}<br><span style="color:#b45309; font-weight:700;">※ 필지 미매칭 추정값</span>{% endif %}
+        </div>
       </div>
       <div class="stat-card">
         <div class="stat-label">주변 실거래 평균가 (표본 {{ market_sale.sample_count|default:0 }}건)</div>
@@ -399,8 +590,8 @@
     {% endif %}
   </section>
 
-  <!-- [섹션 3] 지형 · 도로 · 도시계획(노후도/정비구역) · 입지 100점 정밀 리포트 -->
-  <section class="report-section">
+  <!-- [섹션 4] 지형 · 도로 · 도시계획(노후도/정비구역) · 입지 100점 정밀 리포트 -->
+  <section id="sec-location" class="report-section">
     <div class="section-header">
       <h3>3. 지형 · 도로(공도/사도) · 노후도/정비구역 · 입지 100점 분석</h3>
       <div style="display:flex; align-items:center; gap:10px;">
@@ -411,9 +602,9 @@
 
     <div class="grid-4col">
       <div class="stat-card">
-        <div class="stat-label">최인접 전철역 거리 / 도보시간</div>
-        <div class="stat-val">{{ prop.nearest_subway_name }} {{ prop.subway_distance_m }}m</div>
-        <div class="stat-sub">도보 약 <strong>{{ prop.subway_walk_min }}분</strong> (시속 4km 기준)</div>
+        <div class="stat-label">최인접 전철역 거리 / 접근성</div>
+        <div class="stat-val">{{ prop.nearest_subway_name }} ({{ prop.subway_distance_m|dist_readable }})</div>
+        <div class="stat-sub">{{ subway_access_desc }}</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">
@@ -449,37 +640,30 @@
       </div>
     </div>
 
-    <!-- 시장, 마트, 학교, 버스정류장 인접 태그 -->
+    <!-- 시장, 마트, 학교, 버스정류장 인접 태그 (현실적인 생활권 거리 내 시설만 표시) -->
     <div class="poi-badge-strip">
-      {% for tag in prop.poi_summary.tags %}
-        <span class="badge badge-info">📍 {{ tag }}</span>
+      {% for tag in poi_tags %}
+        <span class="badge badge-info"{% if tag.key %} data-poi-key="{{ tag.key }}"{% endif %}>📍 {{ tag.text }}</span>
       {% endfor %}
-      {% if prop.poi_summary.school %}
-        <span class="badge badge-safe">🏫 {{ prop.poi_summary.school.name }} {{ prop.poi_summary.school.distance_m }}m</span>
-      {% endif %}
-      {% if prop.poi_summary.mart %}
-        <span class="badge badge-safe">🛒 {{ prop.poi_summary.mart.name }} {{ prop.poi_summary.mart.distance_m }}m</span>
-      {% endif %}
-      {% if prop.poi_summary.market %}
-        <span class="badge badge-safe">🏪 {{ prop.poi_summary.market.name }} {{ prop.poi_summary.market.distance_m }}m</span>
-      {% endif %}
-      {% if prop.poi_summary.convenience %}
-        <span class="badge badge-safe">🏪 편의점({{ prop.poi_summary.convenience.name }}) {{ prop.poi_summary.convenience.distance_m }}m · {{ prop.poi_summary.convenience.score }}점</span>
-      {% endif %}
-      {% if prop.poi_summary.bus_stop %}
-        <span class="badge badge-safe">🚌 {{ prop.poi_summary.bus_stop.name }} {{ prop.poi_summary.bus_stop.distance_m }}m</span>
+      {% for poi in nearby_pois %}
+        <span class="badge badge-{{ poi.tone }}"{% if poi.key %} data-poi-key="{{ poi.key }}"{% endif %}>{{ poi.icon }} {{ poi.label }} {{ poi.dist_str }}{{ poi.extra }}</span>
+      {% endfor %}
+      {% if not poi_tags and not nearby_pois %}
+        <span class="badge badge-warn">반경 1.5km 내 주요 도보 편의시설 미확인 (차량 생활권)</span>
       {% endif %}
     </div>
 
     <div class="spatial-visual-grid">
       <!-- 네이버 지도 JS v3 미니맵 (지적편집도 · 거리뷰 파노라마 · 네이버 부동산 매물/호가 연동) -->
       <div class="minimap-box" id="naver-minimap-wrapper">
+        {{ map_pois|json_script:"naver-map-pois-data" }}
         <div id="naver-minimap-canvas"
              class="naver-map-viewport"
              data-lat="{{ prop.lat|default:37.4812 }}"
              data-lng="{{ prop.lng|default:126.9527 }}"
-             data-addr="{{ prop.road_addr }}"
-             data-title="{{ prop.bldg_name|default:prop.road_addr }}">
+             data-has-exact-coords="{% if prop.data_sources.geocode == 'LIVE_NCP' %}1{% else %}0{% endif %}"
+             data-addr="{{ clean_search_addr|default:prop.road_addr }}"
+             data-title="{{ prop.bldg_name|default:prop.road_addr }}{% if prop.unit_label %} {{ prop.unit_label }}{% endif %}">
           {% if not ncp_map_client_id %}
           <div style="padding:18px;">
             <div style="font-weight:800; font-size:17px; color:#15803d; margin-bottom:6px;">🟢 네이버 지도 & 네이버 부동산 매물·호가 직결</div>
@@ -499,62 +683,91 @@
           {% if ncp_map_client_id %}
           <button type="button" id="toggle-cadastral-btn" class="btn">📐 지적편집도 켜기</button>
           <button type="button" id="toggle-panorama-btn" class="btn">🚶 내장 거리뷰 전환</button>
+          {% if map_pois %}
+          <button type="button" id="toggle-poi-markers-btn" class="btn btn-primary">📍 주변 시설 숨기기</button>
+          {% endif %}
           {% endif %}
           <a class="btn btn-naver-land" target="_blank" rel="noopener"
-             href="{{ naver_land_url }}">🟢 네이버 부동산 매물·호가 보기 ↗</a>
+             href="{{ naver_land_url }}">🟢 네이버 부동산 보기</a>
           <a class="btn" target="_blank" rel="noopener"
-             href="https://map.naver.com/p/search/{{ prop.road_addr|urlencode }}">🗺 네이버 지도·거리뷰 열기 ↗</a>
+             href="https://map.naver.com/p/search/{{ clean_search_addr|default:prop.road_addr|urlencode }}">🗺 네이버 지도 열기 ↗</a>
         </div>
       </div>
 
       <!-- 입지 4축 레이더 차트 (Chart.js) -->
       <div class="radar-box">
-        <div class="radar-caption">
-          4축 입지 점수 (교통 {{ prop.location_scores.traffic }} · 학군 {{ prop.location_scores.education }} · 상권 {{ prop.location_scores.commercial }} · 도로/지형 {{ prop.location_scores.road_terrain }})
-        </div>
-        <div style="width:100%; height:210px;">
+        <div class="radar-caption">4축 입지 점수</div>
+        <div class="radar-chart-wrap">
           <canvas id="locationRadarChart"
                   data-traffic="{{ prop.location_scores.traffic|default:80 }}"
                   data-education="{{ prop.location_scores.education|default:80 }}"
                   data-commercial="{{ prop.location_scores.commercial|default:80 }}"
                   data-road-terrain="{{ prop.location_scores.road_terrain|default:80 }}"></canvas>
         </div>
+        <div class="radar-score-grid">
+          <div class="radar-score-item">
+            <span class="radar-score-label">교통</span>
+            <strong class="radar-score-val">{{ prop.location_scores.traffic|default:80 }}</strong>
+          </div>
+          <div class="radar-score-item">
+            <span class="radar-score-label">학군</span>
+            <strong class="radar-score-val">{{ prop.location_scores.education|default:80 }}</strong>
+          </div>
+          <div class="radar-score-item">
+            <span class="radar-score-label">상권</span>
+            <strong class="radar-score-val">{{ prop.location_scores.commercial|default:80 }}</strong>
+          </div>
+          <div class="radar-score-item">
+            <span class="radar-score-label">도로·지형</span>
+            <strong class="radar-score-val">{{ prop.location_scores.road_terrain|default:80 }}</strong>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- [섹션 4] 건물 및 방 구성 분석 (준공연도, 층수, 원/투/쓰리룸 개수, ㎡ 및 평 병기 표) -->
-  <section class="report-section">
+  <!-- [섹션 5] 건물 및 방 구성 분석 (준공연도, 층수, 원/투/쓰리룸 개수, ㎡ 및 평 병기 표) -->
+  <section id="sec-building" class="report-section">
     <div class="section-header">
       <h3>4. 건물 스펙 및 호실(방 구성 · ㎡/평 면적) 상세 분석</h3>
-      <span class="badge badge-info">
-        준공 {{ prop.approval_year }}년 · 지상 {{ prop.total_floors }}층 · 승강기 {{ prop.has_elevator|yesno:"있음,미설치,미상" }}
-      </span>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+        {% if prop.data_sources.building == 'LIVE_API' %}
+          <span class="badge badge-safe">✅ 건축물대장 실조회</span>
+        {% elif prop.data_sources.building == 'COURT_SUMMARY' %}
+          <span class="badge badge-safe">📋 법원 표제부 실파싱 (층별 면적)</span>
+        {% else %}
+          <span class="badge badge-warn">⚠️ 추정 데이터 (건축물대장 미조회)</span>
+        {% endif %}
+      </div>
     </div>
 
-    <div class="grid-4col" style="margin-bottom: 14px;">
+    {% if prop.data_sources.building == 'COURT_SUMMARY' %}
+    <div class="warning-callout callout-info-box">
+      <strong>📋 법원 표제부 반영 안내:</strong> 건축물대장(건축HUB) 미등재 필지이나 대법원 감정평가서·현황조사서 표제부의 <strong>실제 층별 면적</strong>을 반영했습니다. (준공연도·승강기 유무는 추정치)
+    </div>
+    {% elif prop.data_sources.building != 'LIVE_API' %}
+    <div class="warning-callout">
+      <strong>⚠️ 추정 데이터 안내:</strong> 해당 지번의 건축물대장(건축HUB) 조회 결과가 없어, 아래 <strong>준공연도·승강기 유무·호실 구성</strong>은 층수 및 임차인 현황을 바탕으로 산출한 <strong>추정치</strong>입니다.
+    </div>
+    {% endif %}
+
+    <div class="grid-3col" style="margin-bottom: 14px;">
       <div class="stat-card">
         <div class="stat-label">준공연도 / 건물 층수</div>
-        <div class="stat-val">{{ prop.approval_year }}년식 / 지상 {{ prop.total_floors }}층</div>
+        <div class="stat-val">{{ prop.approval_year }}년식 · 지상 {{ prop.total_floors }}층</div>
         <div class="stat-sub">건물 연면적: {{ prop.bldg_area_m2 }}㎡ ({{ prop.bldg_area_pyeong }}평)</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">총 호실(방) 구성 요약</div>
+        <div class="stat-label">승강기 / 건물 용도</div>
+        <div class="stat-val">승강기 {{ prop.has_elevator|yesno:"있음,미설치,미상" }}</div>
+        <div class="stat-sub">{{ case.get_category_display }}{% if prop.data_sources.building != 'LIVE_API' %} (승강기 추정){% endif %}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">총 호실(방) 구성</div>
         <div class="stat-val">총 {{ prop.room_summary.total|default:1 }}개 호실</div>
         <div class="stat-sub">
-          원룸 {{ prop.room_summary.one_room|default:0 }} · 투룸 {{ prop.room_summary.two_room|default:0 }} · 쓰리룸 {{ prop.room_summary.three_room|default:0 }}
-          {% if prop.room_summary.commercial %} · 상가 {{ prop.room_summary.commercial }}{% endif %}
+          원룸 {{ prop.room_summary.one_room|default:0 }} · 투룸 {{ prop.room_summary.two_room|default:0 }} · 쓰리룸 {{ prop.room_summary.three_room|default:0 }}{% if prop.room_summary.commercial %} · 상가 {{ prop.room_summary.commercial }}{% endif %}
         </div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">원룸 / 투룸 수</div>
-        <div class="stat-val">원룸 {{ prop.room_summary.one_room|default:0 }}개 / 투룸 {{ prop.room_summary.two_room|default:0 }}개</div>
-        <div class="stat-sub">수익형 소형 임대 주력 세대</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">쓰리룸 / 근린상가 수</div>
-        <div class="stat-val">쓰리룸 {{ prop.room_summary.three_room|default:0 }}개 / 상가 {{ prop.room_summary.commercial|default:0 }}개</div>
-        <div class="stat-sub">주인세대 또는 1층 근린상가</div>
       </div>
     </div>
 
@@ -584,14 +797,14 @@
     </div>
   </section>
 
-  <!-- [섹션 5] 인터랙티브 예상 입찰가 연동 배당 & 연 수익률(ROI/Cap Rate) 시뮬레이터 -->
-  <section class="report-section"
-           id="roi-simulator-root"
-           data-one-cnt="{{ prop.room_summary.one_room|default:0 }}"
-           data-two-cnt="{{ prop.room_summary.two_room|default:0 }}"
-           data-three-cnt="{{ prop.room_summary.three_room|default:0 }}"
-           data-comm-cnt="{{ prop.room_summary.commercial|default:0 }}"
-           data-initial-assumed="{{ dividend.total_assumed_amount }}">
+  <!-- [섹션 6] 인터랙티브 예상 입찰가 연동 배당 & 연 수익률(ROI/Cap Rate) 시뮬레이터 -->
+  <section id="sec-simulator" class="report-section">
+    <div id="roi-simulator-root"
+         data-one-cnt="{{ prop.room_summary.one_room|default:0 }}"
+         data-two-cnt="{{ prop.room_summary.two_room|default:0 }}"
+         data-three-cnt="{{ prop.room_summary.three_room|default:0 }}"
+         data-comm-cnt="{{ prop.room_summary.commercial|default:0 }}"
+         data-initial-assumed="{{ dividend.total_assumed_amount }}">
     <div class="section-header">
       <h3>5. 인터랙티브 입찰가 연동 배당 & 연 수익률(ROI) 시뮬레이터</h3>
       <span class="badge badge-info">1원 단위 정밀 입력 · 실시간 배당 & ROI 자동 계산</span>
@@ -619,6 +832,7 @@
 
         <div class="bid-step-buttons no-print">
           <button type="button" class="btn btn-lg" data-bid-won-step="-10000000">-1,000만</button>
+          <button type="button" class="btn btn-lg" data-bid-won-step="-1000000">-100만</button>
           <button type="button" class="btn btn-lg" data-bid-won-step="1000000">+100만</button>
           <button type="button" class="btn btn-lg" data-bid-won-step="10000000">+1,000만</button>
           <button type="button" class="btn btn-lg" data-bid-won-step="50000000">+5,000만</button>
@@ -628,7 +842,12 @@
 
       <!-- 세부 대출(LTV·금리), 취득세·부대비용, 방 타입별 예상 보증금/월세 접이식 패널 -->
       <details class="sim-advanced-details no-print">
-        <summary>⚙️ 세부 조건 변경 (LTV · 대출금리 · 취득세율 · 호실별 예상 임대료 설정) ▼</summary>
+        <summary>
+          ⚙️ 세부 조건 변경 (LTV · 대출금리 · 취득세율 · 호실별 예상 임대료)
+          <span id="sim-summary-pill" class="sim-summary-pill">
+            LTV 70% · 금리 4.5% · 취득세 {% if case.category == 'COMMERCIAL_HOUSE' %}4.6{% else %}1.1{% endif %}%
+          </span>
+        </summary>
         <div class="sim-input-grid">
           <div class="sim-field">
             <label>
@@ -732,10 +951,11 @@
     <div id="registry-and-dividend-wrapper">
       {% include "dashboard/partials/registry_and_dividend_block.html" with case=case registry_records=registry_records dividend=dividend %}
     </div>
+    </div>
   </section>
 
-  <!-- [섹션 6] 회차별 기일 진행 타임라인 & 동일 주소 과거 경매 히스토리 & 송달 문건 -->
-  <section class="report-section">
+  <!-- [섹션 7] 회차별 기일 진행 타임라인 & 동일 주소 과거 경매 히스토리 & 송달 문건 -->
+  <section id="sec-history" class="report-section">
     <div class="section-header">
       <h3>6. 기일 진행 내역 · 동일 주소 과거 경매 히스토리 · 최근 문건</h3>
       <span class="badge badge-info">고유 주소 해시 누적 이력: 과거 경매 {{ past_cases|length }}건</span>
@@ -759,7 +979,7 @@
               <tr>
                 <td><strong>{{ s.round_no }}회차</strong></td>
                 <td>{{ s.auction_date|date:"Y-m-d" }}</td>
-                <td class="num"><strong>{{ s.min_price|krw_readable }}</strong></td>
+                <td class="num"><strong>{% if s.min_price %}{{ s.min_price|krw_readable }}{% else %}-{% endif %}</strong></td>
                 <td>
                   <strong>{{ s.result }}</strong>
                   {% if s.winning_price %} ({{ s.winning_price|krw_readable }}){% endif %}
@@ -820,7 +1040,32 @@
   </section>
 </article>
 {% else %}
-<div class="report-sheet" style="text-align:center; padding:60px 20px; color:#57534e; font-size:17px;">
-  선택된 경매 사건이 없습니다. 좌측 목록에서 물건을 선택하거나 데이터 수집 파이프라인을 먼저 실행해 주세요.
+<div class="report-sheet empty-report-state">
+  {% if cases %}
+    <div class="empty-report-icon">📋</div>
+    <h2 class="empty-report-title">좌측 목록에서 분석할 경매 물건을 선택해 주세요.</h2>
+    <p class="empty-report-desc">
+      물건을 클릭하면 권리분석·배당 시뮬레이션·입지 종합 보고서가 한눈에 표시됩니다.
+    </p>
+    <div class="empty-guide-grid">
+      <div class="empty-guide-card">
+        <div class="empty-guide-step">STEP 1</div>
+        <div class="empty-guide-heading">조건별 물건 탐색</div>
+        <p>상단 필터로 지역·용도·유찰횟수·입지등급을 좁히고, <strong>위험물건 제외</strong>로 안전한 물건만 추려보세요.</p>
+      </div>
+      <div class="empty-guide-card">
+        <div class="empty-guide-step">STEP 2</div>
+        <div class="empty-guide-heading">권리·시세·입지 1분 점검</div>
+        <p>3초 신호등 요약, 임차인 대항력, 공시지가·실거래 비교, 네이버 지도·지적편집도를 한 화면에서 확인합니다.</p>
+      </div>
+      <div class="empty-guide-card">
+        <div class="empty-guide-step">STEP 3</div>
+        <div class="empty-guide-heading">입찰가·수익률 시뮬레이션</div>
+        <p>예상 입찰가를 입력하면 배당표와 매수인 인수보증금, 대출 이자 차감 후 연 수익률(ROI)이 즉시 계산됩니다.</p>
+      </div>
+    </div>
+  {% else %}
+    선택된 경매 사건이 없습니다. 좌측 목록에서 물건을 선택하거나 데이터 수집 파이프라인을 먼저 실행해 주세요.
+  {% endif %}
 </div>
 {% endif %}

@@ -1,6 +1,7 @@
 import json
 from django.http import JsonResponse, HttpResponseBadRequest, HttpResponse
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 from auctions.models import AuctionCase
 from analysis.services.rights_and_dividend import (
@@ -9,6 +10,7 @@ from analysis.services.rights_and_dividend import (
 )
 from analysis.services.roi_calculator import calculate_roi_metrics
 from analysis.services.court_doc_pdf import COURT_DOC_TITLES, generate_court_document_pdf
+from analysis.services.court_original_fetcher import fetch_and_update_court_original
 
 
 def _parse_int_param(raw_val, default: int = 0) -> int:
@@ -127,3 +129,25 @@ def court_document_pdf_view(request, case_id: int, doc_type: str):
     response = HttpResponse(pdf_bytes, content_type='application/pdf')
     response['Content-Disposition'] = f'inline; filename="{filename}"'
     return response
+
+
+@require_POST
+def fetch_court_original_view(request, case_id: int):
+    """단일 사건에 대해 대법원 법원경매정보(/pgj/*) 실시간 상세·문건 내역을 온디맨드로 가져온다."""
+    case = get_object_or_404(
+        AuctionCase.objects.select_related('property', 'region'),
+        pk=case_id,
+    )
+    meta = fetch_and_update_court_original(case)
+    if request.headers.get('HX-Request'):
+        resp = HttpResponse('')
+        resp['HX-Trigger'] = json.dumps(
+            {
+                'courtOriginalSynced': {
+                    'caseId': case.id,
+                    'reportUrl': reverse('dashboard:case_report_partial', args=[case.id]),
+                }
+            }
+        )
+        return resp
+    return JsonResponse(meta)

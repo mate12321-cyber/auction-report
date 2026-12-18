@@ -77,14 +77,17 @@ class Command(BaseCommand):
             region.last_crawled_at = timezone.now()
             region.save(update_fields=['last_crawled_at'])
 
-        # 수집 직후 정밀 시세·입지·권리분석 자동 연동
+        # 수집 직후 정밀 시세·입지·권리분석 자동 연동 (동일 Property 중복 분석 방지)
+        enriched_prop_ids: set[int] = set()
         for case in collected_cases:
-            enrich_property_full(
-                case.property,
-                land_appraisal_hint=case.land_appraisal_price,
-                total_appraisal_hint=case.appraisal_price,
-                appraisal_text_hint=case.appraisal_summary,
-            )
+            if case.property_id not in enriched_prop_ids:
+                enrich_property_full(
+                    case.property,
+                    land_appraisal_hint=case.land_appraisal_price,
+                    total_appraisal_hint=case.appraisal_price,
+                    appraisal_text_hint=case.appraisal_summary,
+                )
+                enriched_prop_ids.add(case.property_id)
             analyze_rights_and_red_flags(case)
 
         src_badge = '실제 대법원(courtauction.go.kr)' if collector.last_run_source == 'LIVE_COURTAUCTION' else 'Mock Fallback(대법원 서버 무응답/점검 중)'

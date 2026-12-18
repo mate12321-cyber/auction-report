@@ -111,6 +111,24 @@ def parse_sale_specification_html(html_text: str) -> dict:
     }
 
 
+def extract_land_area_m2(text: str) -> float:
+    """대지권/대지면적(㎡) 표기가 명시된 경우 실제 면적을 추출하고, 없으면 0.0을 반환한다."""
+    if not text:
+        return 0.0
+    patterns = [
+        r'대지권\s*(?:면적|지분)?\s*[:：\-\s]*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*(?:㎡|m2|m²)',
+        r'대지면적\s*[:：\-\s]*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*(?:㎡|m2|m²)',
+        r'대지\s*\(\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*(?:㎡|m2|m²)\s*\)',
+    ]
+    for pat in patterns:
+        m = re.search(pat, text, flags=re.IGNORECASE)
+        if m:
+            val = float(m.group(1).replace(',', ''))
+            if val > 0:
+                return round(val, 4)
+    return 0.0
+
+
 def parse_appraisal_document(html_or_text: str = '', pdf_bytes: bytes | None = None) -> dict:
     """
     2) 감정평가서 / 목록내역 파서 (BeautifulSoup4 & PyMuPDF)
@@ -189,6 +207,7 @@ def parse_appraisal_document(html_or_text: str = '', pdf_bytes: bytes | None = N
         'total_appraisal_price': total_price,
         'land_appraisal_price': land_price,
         'bldg_appraisal_price': bldg_price,
+        'land_area_m2': extract_land_area_m2(plain),
         'road_width_m': road_width_m,
         'road_ownership': road_ownership,
         'terrain_slope': terrain_slope,

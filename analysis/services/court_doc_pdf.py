@@ -4,6 +4,8 @@ import fitz
 from django.template.loader import render_to_string
 from auctions.models import AuctionCase
 
+from analysis.services.court_original_fetcher import get_saved_original_pdf_path
+
 logger = logging.getLogger(__name__)
 
 COURT_DOC_TITLES = {
@@ -53,7 +55,11 @@ def _fallback_fitz_pdf(case: AuctionCase, doc_type: str) -> bytes:
 
 
 def generate_court_document_pdf(case: AuctionCase, doc_type: str) -> bytes:
-    """수집된 경매 데이터를 법원 표준 양식 HTML로 렌더링한 뒤 A4 PDF 바이트로 변환한다."""
+    """저장된 법원 원본 PDF가 있으면 우선 반환하고, 없으면 수집된 경매 데이터를 법원 표준 양식 HTML로 렌더링해 A4 PDF로 변환한다."""
+    orig_path = get_saved_original_pdf_path(case.id, doc_type, case=case)
+    if orig_path.exists() and orig_path.is_file():
+        return orig_path.read_bytes()
+
     html_str = render_court_document_html(case, doc_type)
 
     try:

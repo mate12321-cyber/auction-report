@@ -80,3 +80,15 @@ def eok_format(value, decimals=1):
 def manwon_format(value):
     """하위 호환용 만원 단위 포맷 (억·만원 한글 포맷으로 위임)"""
     return format_krw_eok_man(value, suffix='원')
+
+
+@register.filter
+def dist_readable(value):
+    """거리(m)를 현실적인 m / km 단위로 변환한다. (1000m 이상 -> '1.5km')"""
+    try:
+        m = int(round(float(value or 0)))
+    except (TypeError, ValueError):
+        return '0m'
+    if m < 1000:
+        return f"{m}m"
+    return f"{m / 1000.0:.1f}km"

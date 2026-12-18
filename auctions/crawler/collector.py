@@ -7,6 +7,7 @@ from auctions.models import TargetRegion, AuctionCase, Tenant, ScheduleHistory, 
 from .address_normalizer import build_unique_addr_hash, normalize_korean_address
 from .session_manager import CourtAuctionSessionManager, decode_cp949_bytes
 from .document_parsers import (
+    extract_land_area_m2,
     parse_korean_date,
     parse_sale_specification_html,
     parse_appraisal_document,
@@ -20,6 +21,7 @@ from .pgj_live_client import (
     CourtAuctionNetworkError,
     classify_target_category,
     katect_to_wgs84_approx,
+    parse_case_schedules,
     parse_ymd_str,
     strip_html_tags,
 )
@@ -59,9 +61,13 @@ def convert_pgj_row_to_bundle(region: TargetRegion, row: dict, case_detail: dict
 
     # 면적 추출 (pjbBuldList / areaList / minArea / maxArea)
     pjb_desc = strip_html_tags(row.get('pjbBuldList') or row.get('areaList'))
+    mul_bigo = strip_html_tags(row.get('mulBigo'))
     area_matches = [float(x) for x in re.findall(r'(\d+(?:\.\d+)?)\s*(?:㎡|m2)', pjb_desc, flags=re.IGNORECASE)]
     bldg_area = max(area_matches) if area_matches else float(row.get('maxArea') or row.get('minArea') or 84.9)
-    land_area = round(bldg_area * (0.48 if category in ('APT', 'VILLA') else 0.55), 2)
+    explicit_land_area = extract_land_area_m2(f"{pjb_desc} {mul_bigo}")
+    land_area = explicit_land_area if explicit_land_area > 0 else round(
+        bldg_area * (0.48 if category in ('APT', 'VILLA') else 0.55), 2
+    )
 
     # 층수 추출
     m_floor = re.search(r'(\d+)\s*층', pjb_desc)
@@ -79,7 +85,15 @@ def convert_pgj_row_to_bundle(region: TargetRegion, row: dict, case_detail: dict
     fail_count = int(float(row.get('yuchalCnt') or 0))
     sale_date = parse_ymd_str(row.get('maeGiil'))
     remarks_raw = strip_html_tags(row.get('mulBigo'))
-    remarks = [r.strip() for r in re.split(r'[./;]', remarks_raw) if r.strip()] if remarks_raw else ['대법원 법원경매정보 실시간 수집 물건 (입찰 전 원문 매각물건명세서 확인 필수)']
+    remarks = (
+        [
+            r.strip()
+            for r in re.split(r'[\n;]+|(?<!\d)\.(?:\s+|$)', remarks_raw)
+            if r.strip()
+        ]
+        if remarks_raw
+        else ['대법원 법원경매정보 실시간 수집 물건 (입찰 전 원문 매각물건명세서 확인 필수)']
+    )
 
     if row.get('dupSaNo'):
         dup_clean = strip_html_tags(row.get('dupSaNo'))
@@ -104,28 +118,38 @@ def convert_pgj_row_to_bundle(region: TargetRegion, row: dict, case_detail: dict
         if dl_rows and isinstance(dl_rows, list):
             dividend_deadline = parse_ymd_str(dl_rows[0].get('dstrtDemnLstprdYmd'))
 
-        dxdy_rows = case_detail.get('dlt_rletCsGdsDtsDxdyInf') or []
-        round_idx = 1
-        for s_row in dxdy_rows:
-            if str(s_row.get('dspslGdsSeq') or '1') != str(item_no):
-                continue
-            s_dt = parse_ymd_str(s_row.get('dspslDxdyYmd'))
-            if not s_dt:
-                continue
-            s_min = int(float(s_row.get('lwsDspslPrc') or min_price))
-            s_res = strip_html_tags(s_row.get('rsltCd')) or '진행예정'
+        for round_idx, s_dt, s_min, s_res in parse_case_schedules(
+            case_detail, item_no=item_no, fallback_min_price=min_price
+        ):
             schedules.append((round_idx, s_dt, s_min, s_res, None))
-            round_idx += 1
 
         intrps = case_detail.get('dlt_rletCsIntrpsLst') or []
-        for person in intrps[:4]:
-            kind = strip_html_tags(person.get('auctnIntrpsDvsNm1') or person.get('auctnIntrpsDvsNm2'))
-            nm = strip_html_tags(person.get('intrpsNm1') or person.get('intrpsNm2'))
+        for person in intrps[:6]:
+            kind = strip_html_tags(
+                person.get('auctnIntrpsDvsNm')
+                or person.get('auctnIntrpsDvsNm1')
+                or person.get('auctnIntrpsDvsNm2')
+            )
+            nm = strip_html_tags(
+                person.get('intrpsNm')
+                or person.get('intrpsNm1')
+                or person.get('intrpsNm2')
+            )
             if kind or nm:
                 docs.append(('-', f'사건 이해관계인 등록 ({kind})', nm))
 
     if not schedules and sale_date:
         schedules.append((fail_count + 1, sale_date, min_price, '진행예정', None))
+
+    category_kor_map = {
+        'APT': '아파트',
+        'VILLA': '빌라',
+        'MULTI_HOUSE': '다가구주택',
+        'COMMERCIAL_HOUSE': '근린주택',
+    }
+    fallback_bldg_name = f"{sigungu} {dong} {category_kor_map.get(category, category)}".strip()
+    if re.fullmatch(r'(?:제?\d+동|[가-하A-Za-z]동)', buld_nm) or buld_nm in {'.', '-', '없음', '무명'}:
+        buld_nm = ''
 
     meta = {
         'case_no': case_no,
@@ -135,7 +159,7 @@ def convert_pgj_row_to_bundle(region: TargetRegion, row: dict, case_detail: dict
         'status': 'FAILED' if fail_count > 0 else 'NEW',
         'road_addr': road_addr,
         'jibun_addr': jibun_addr,
-        'bldg_name': buld_nm or f'{sigungu} {dong} {category}',
+        'bldg_name': buld_nm or fallback_bldg_name,
         'land_area_m2': land_area,
         'bldg_area_m2': round(bldg_area, 2),
         'approval_year': None,
@@ -204,22 +228,73 @@ class CourtAuctionCollector:
         self.last_run_source = 'MOCK_FALLBACK'
         self.last_error_message = ''
 
+    async def _search_all_region_pages(
+        self,
+        region: TargetRegion,
+        page_size: int = 50,
+        max_pages: int = 30,
+    ) -> list[dict]:
+        """대법원 검색 API를 주거용(20000)·근린/상가용(30000) 대분류별로 1페이지부터 순회해 누락 없이 수집한다."""
+        all_rows: list[dict] = []
+        seen_keys: set[tuple[str, str]] = set()
+
+        for usage_large in ('20000', '30000'):
+            for page_no in range(1, max_pages + 1):
+                if page_no > 1 and self.pgj_client.calls_count >= self.pgj_client.max_calls:
+                    logger.warning(
+                        '세션 호출 예산(%d회) 도달로 %s %s(%s) 페이지네이션을 %d페이지에서 중단합니다.',
+                        self.pgj_client.max_calls,
+                        region.sido,
+                        region.sigungu,
+                        usage_large,
+                        page_no - 1,
+                    )
+                    break
+
+                page_rows = await self.pgj_client.search_region_properties(
+                    lawd_cd=region.lawd_cd,
+                    court_code=region.court_code,
+                    page_no=page_no,
+                    page_size=page_size,
+                    usage_large=usage_large,
+                )
+                if not page_rows:
+                    break
+
+                new_count = 0
+                for row in page_rows:
+                    key = (
+                        strip_html_tags(row.get('srnSaNo') or row.get('printCsNo') or row.get('saNo') or ''),
+                        str(row.get('maemulSer') or row.get('dspslGdsSeq') or '1'),
+                    )
+                    if key[0] and key in seen_keys:
+                        continue
+                    if key[0]:
+                        seen_keys.add(key)
+                    all_rows.append(row)
+                    new_count += 1
+
+                # 서버가 page_no를 무시하고 동일 페이지를 반복 반환하거나, 마지막 페이지(page_size 미만)면 종료
+                if new_count == 0 or len(page_rows) < page_size:
+                    break
+
+        return all_rows
+
     async def fetch_region_bundles(self, region: TargetRegion) -> list[dict]:
         if self.session_mgr.use_live_site or self.strict_live:
             try:
-                rows = await self.pgj_client.search_region_properties(
-                    lawd_cd=region.lawd_cd,
-                    court_code=region.court_code,
-                    page_no=1,
-                    page_size=50,
-                )
+                rows = await self._search_all_region_pages(region, page_size=50, max_pages=30)
                 live_bundles: list[dict] = []
                 detail_budget = 6  # IP 차단 방지를 위해 지역당 사건 상세 추가 조회는 상위 6건으로 제한
                 for row in rows:
                     if classify_target_category(row) not in TARGET_CATEGORIES:
                         continue
                     case_detail = None
-                    if self.fetch_case_details and detail_budget > 0:
+                    if (
+                        self.fetch_case_details
+                        and detail_budget > 0
+                        and self.pgj_client.calls_count < self.pgj_client.max_calls
+                    ):
                         c_no = strip_html_tags(row.get('srnSaNo') or row.get('printCsNo'))
                         bo_cd = str(row.get('boCd') or region.court_code)
                         case_detail = await self.pgj_client.fetch_case_detail(bo_cd, c_no)
@@ -278,6 +353,8 @@ class CourtAuctionCollector:
         parsed_survey = parse_status_survey_html(survey_html)
         parsed_docs = parse_delivery_documents_html(docs_html)
 
+        resolved_land_area = parsed_app.get('land_area_m2') or meta.get('land_area_m2', 0.0)
+
         norm_road = normalize_korean_address(meta['road_addr'])
         addr_hash = build_unique_addr_hash(region.lawd_cd, norm_road)
 
@@ -285,12 +362,12 @@ class CourtAuctionCollector:
             'sido': region.sido,
             'sigungu': region.sigungu,
             'lawd_cd': region.lawd_cd,
-            'full_bjdong_cd': f"{region.lawd_cd}10100",
+            'full_bjdong_cd': '',
             'road_addr': meta['road_addr'],
             'jibun_addr': meta.get('jibun_addr', ''),
             'bldg_name': meta.get('bldg_name', ''),
             'building_type': meta['category'],
-            'land_area_m2': meta.get('land_area_m2', 0.0),
+            'land_area_m2': resolved_land_area,
             'bldg_area_m2': meta.get('bldg_area_m2', 0.0),
             'total_floors': meta.get('total_floors', 1),
             'is_violated': parsed_spec['is_violated'],
@@ -353,7 +430,7 @@ class CourtAuctionCollector:
                 is_senior = bool(
                     t['move_in_date']
                     and case.earliest_right_date
-                    and t['move_in_date'] <= case.earliest_right_date
+                    and t['move_in_date'] < case.earliest_right_date
                 )
                 Tenant.objects.create(
                     case=case,

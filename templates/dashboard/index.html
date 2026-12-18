@@ -6,92 +6,204 @@
       <button type="button" id="sidebar-toggle-btn" class="btn btn-toggle-panel" aria-expanded="true">
         ◀ 목록 접기
       </button>
-      <button type="button" id="filter-toggle-btn" class="btn mobile-only-btn" aria-expanded="false">
-        🔍 필터 열기
-      </button>
-      <h1>🏛 전국 법원경매 정밀 입지·권리·배당 리포트 대시보드</h1>
-    </div>
+      <div class="filter-dropdown-anchor">
+        <button type="button" id="filter-toggle-btn" class="btn btn-filter-toggle" aria-expanded="false" aria-controls="top-filter-form">
+          <span class="filter-toggle-text">🔍 필터 열기</span>
+          <span id="filter-active-badge" class="filter-active-badge" hidden>0</span>
+        </button>
 
-    <div class="kpi-strip" aria-label="요약 지표">
-      <div class="kpi-chip">활성 모니터링 <strong>{{ total_count }}건</strong></div>
-      <div class="kpi-chip">금주 매각 <strong>{{ this_week_count }}건</strong></div>
-      <div class="kpi-chip">
-        클린 S·A 추천 <strong>{{ clean_grade_a_count }}건</strong>
-        <button type="button" class="c-tip-btn"
-                data-tooltip-title="클린 S·A 추천 물건"
-                data-tooltip="선순위 인수권리와 위반건축물이 전혀 없고, 교통·학군·상권·도로 종합 입지 등급이 S등급 또는 A등급인 우량 경매 물건 수입니다.">?</button>
+        <!-- 다중 지역(TargetRegion/lawd_cd) 및 정밀 조건 세로형 드롭다운 필터 패널 -->
+        <form id="top-filter-form"
+              class="filter-bar"
+              method="get"
+              action="{% url 'dashboard:index' %}"
+              hx-get="{% url 'dashboard:index' %}"
+              hx-target="#master-case-list-container"
+              hx-swap="innerHTML"
+              hx-push-url="true"
+              hx-trigger="change from:select, change from:input[type=checkbox], input changed delay:300ms from:input[name=q], submit">
+          <div class="filter-panel-header">
+            <span class="filter-panel-title">🔍 검색 · 필터 조건</span>
+            <button type="button" id="mobile-filter-close-btn" class="mobile-sheet-close-btn" aria-label="필터 닫기">✕ 닫기</button>
+          </div>
+
+          <div class="filter-field">
+            <label class="filter-field-label">관할법원 · 지역</label>
+            <select name="lawd_cd" class="custom-select" aria-label="관할법원 및 지역 선택">
+              {% for reg in active_regions %}
+                <option value="{{ reg.lawd_cd }}" {% if filters.lawd_cd == reg.lawd_cd %}selected{% endif %}>
+                  [{{ reg.court_name }}] {{ reg.sido }} {{ reg.sigungu }}
+                </option>
+              {% empty %}
+                <option value="" disabled selected>활성 지역 없음</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label class="filter-field-label">물건 용도 <span class="filter-multi-hint">(중복 선택)</span></label>
+            <div class="filter-pill-group filter-pill-group-2col" role="group" aria-label="물건 용도 중복 선택">
+              <label class="filter-pill-check">
+                <input type="checkbox" name="category" value="APT" {% if 'APT' in filters.categories %}checked{% endif %}>
+                <span>아파트</span>
+              </label>
+              <label class="filter-pill-check">
+                <input type="checkbox" name="category" value="VILLA" {% if 'VILLA' in filters.categories %}checked{% endif %}>
+                <span>빌라·다세대</span>
+              </label>
+              <label class="filter-pill-check">
+                <input type="checkbox" name="category" value="MULTI_HOUSE" {% if 'MULTI_HOUSE' in filters.categories %}checked{% endif %}>
+                <span>다가구주택</span>
+              </label>
+              <label class="filter-pill-check">
+                <input type="checkbox" name="category" value="COMMERCIAL_HOUSE" {% if 'COMMERCIAL_HOUSE' in filters.categories %}checked{% endif %}>
+                <span>근린주택</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="filter-field">
+            <label class="filter-field-label">유찰 횟수 <span class="filter-multi-hint">(중복 선택)</span></label>
+            <div class="filter-pill-group filter-pill-group-4col" role="group" aria-label="유찰 횟수 중복 선택">
+              <label class="filter-pill-check">
+                <input type="checkbox" name="fail" value="0" {% if '0' in filters.fails %}checked{% endif %}>
+                <span>신건(0회)</span>
+              </label>
+              <label class="filter-pill-check">
+                <input type="checkbox" name="fail" value="1" {% if '1' in filters.fails %}checked{% endif %}>
+                <span>1회</span>
+              </label>
+              <label class="filter-pill-check">
+                <input type="checkbox" name="fail" value="2" {% if '2' in filters.fails %}checked{% endif %}>
+                <span>2회</span>
+              </label>
+              <label class="filter-pill-check">
+                <input type="checkbox" name="fail" value="3+" {% if '3+' in filters.fails %}checked{% endif %}>
+                <span>3회+</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="filter-field">
+            <label class="filter-field-label">입지 등급 <span class="filter-multi-hint">(중복 선택)</span></label>
+            <div class="filter-pill-group filter-pill-group-4col" role="group" aria-label="입지 등급 중복 선택">
+              <label class="filter-pill-check">
+                <input type="checkbox" name="grade" value="S" {% if 'S' in filters.grades %}checked{% endif %}>
+                <span>S등급</span>
+              </label>
+              <label class="filter-pill-check">
+                <input type="checkbox" name="grade" value="A" {% if 'A' in filters.grades %}checked{% endif %}>
+                <span>A등급</span>
+              </label>
+              <label class="filter-pill-check">
+                <input type="checkbox" name="grade" value="B" {% if 'B' in filters.grades %}checked{% endif %}>
+                <span>B등급</span>
+              </label>
+              <label class="filter-pill-check">
+                <input type="checkbox" name="grade" value="C" {% if 'C' in filters.grades %}checked{% endif %}>
+                <span>C등급</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="filter-field">
+            <label class="filter-field-label">정렬 기준</label>
+            <select name="sort" class="custom-select" aria-label="정렬 기준 선택">
+              <option value="" {% if not filters.sort %}selected{% endif %}>매각기일 임박순</option>
+              <option value="price_asc" {% if filters.sort == 'price_asc' %}selected{% endif %}>최저가 낮은 순</option>
+              <option value="ratio_asc" {% if filters.sort == 'ratio_asc' %}selected{% endif %}>할인율 높은 순</option>
+              <option value="fail_desc" {% if filters.sort == 'fail_desc' %}selected{% endif %}>유찰 많은 순</option>
+              <option value="grade_desc" {% if filters.sort == 'grade_desc' %}selected{% endif %}>입지점수 높은 순</option>
+            </select>
+          </div>
+
+          <div class="filter-field price-slider-field">
+            <div class="price-slider-header">
+              <label class="filter-field-label">최저가 가격대</label>
+              <strong id="price-slider-readout" class="price-slider-readout">전체 가격대</strong>
+            </div>
+            <input type="hidden" name="price_min" id="filter-price-min" value="{{ filters.price_min }}">
+            <input type="hidden" name="price_max" id="filter-price-max" value="{{ filters.price_max }}">
+            <div class="price-range-slider-wrap" id="price-range-slider-wrap">
+              <div class="price-slider-track"></div>
+              <div class="price-slider-fill" id="price-slider-fill"></div>
+              <input type="range" id="price-slider-min" class="price-range-thumb" min="0" max="20" step="0.5"
+                     value="{{ filters.price_min|default:'0' }}" aria-label="최소 가격(억원)">
+              <input type="range" id="price-slider-max" class="price-range-thumb" min="0" max="20" step="0.5"
+                     value="{{ filters.price_max|default:'20' }}" aria-label="최대 가격(억원)">
+            </div>
+            <div class="price-slider-ticks" aria-hidden="true">
+              <span>0원</span>
+              <span>5억</span>
+              <span>10억</span>
+              <span>15억</span>
+              <span>20억+</span>
+            </div>
+            <div class="price-preset-pills" role="group" aria-label="가격대 빠른 선택">
+              <button type="button" class="price-preset-btn" data-min="0" data-max="20">전체</button>
+              <button type="button" class="price-preset-btn" data-min="0" data-max="1">~1억</button>
+              <button type="button" class="price-preset-btn" data-min="1" data-max="3">1~3억</button>
+              <button type="button" class="price-preset-btn" data-min="3" data-max="5">3~5억</button>
+              <button type="button" class="price-preset-btn" data-min="5" data-max="10">5~10억</button>
+              <button type="button" class="price-preset-btn" data-min="10" data-max="20">10억+</button>
+            </div>
+          </div>
+
+          <div class="filter-field">
+            <label class="filter-field-label" for="filter-search-q">사건번호 · 주소 · 건물명</label>
+            <input type="search" id="filter-search-q" name="q" class="filter-search-input" value="{{ filters.q }}" placeholder="사건번호·도로명·건물명 검색">
+          </div>
+
+          <label class="filter-check risk-toggle-pill">
+            <input type="checkbox" name="only_risk" value="1" {% if filters.only_risk %}checked{% endif %}>
+            <span>위험물건만 보기</span>
+            <button type="button" class="c-tip-btn"
+                    data-tooltip-title="위험물건 보기 토글"
+                    data-tooltip="기본 상태에서는 선순위 인수권리·위반건축물·유치권·대지권 미등기·사도/맹지 등 위험물건을 제외한 안전 물건만 표시됩니다. 스위치를 켜면 권리분석 학습용으로 위험물건만 모아볼 수 있습니다.">?</button>
+          </label>
+
+          <div class="filter-action-group">
+            <button type="button" id="filter-reset-btn" class="btn btn-reset-filter">초기화</button>
+            <button type="button" id="mobile-filter-apply-btn" class="btn btn-primary filter-apply-close-btn">
+              ✓ 결과 보기 (<span id="mobile-filter-count">{{ total_count }}건</span>)
+            </button>
+          </div>
+        </form>
       </div>
-      <div class="kpi-chip">
-        아파트 <strong>{{ category_counts.APT }}</strong> ·
-        빌라 <strong>{{ category_counts.VILLA }}</strong> ·
-        다가구 <strong>{{ category_counts.MULTI_HOUSE }}</strong> ·
-        근린주택 <strong>{{ category_counts.COMMERCIAL_HOUSE }}</strong>
-      </div>
+      <h1>전국 법원경매 정밀 분석 리포트</h1>
     </div>
   </div>
 
-  <!-- 다중 지역(TargetRegion/lawd_cd) 및 정밀 조건 커스텀 드롭다운 필터 바 -->
-  <form id="top-filter-form"
-        class="filter-bar"
-        method="get"
-        action="{% url 'dashboard:index' %}"
-        hx-get="{% url 'dashboard:index' %}"
-        hx-target="#master-case-list-container"
-        hx-swap="innerHTML"
-        hx-push-url="true"
-        hx-trigger="change from:select, change from:input[type=checkbox], input changed delay:300ms from:input[name=q], submit">
-    <select name="lawd_cd" class="custom-select" aria-label="관할법원 및 지역 선택">
-      <option value="">전체 활성 지역 (관할법원/시군구)</option>
-      {% for reg in active_regions %}
-        <option value="{{ reg.lawd_cd }}" {% if filters.lawd_cd == reg.lawd_cd %}selected{% endif %}>
-          [{{ reg.court_name }}] {{ reg.sido }} {{ reg.sigungu }}
-        </option>
-      {% endfor %}
-    </select>
-
-    <select name="category" class="custom-select" aria-label="물건 용도 선택">
-      <option value="">전체 용도 (4대 수익·주거형)</option>
-      <option value="APT" {% if filters.category == 'APT' %}selected{% endif %}>아파트</option>
-      <option value="VILLA" {% if filters.category == 'VILLA' %}selected{% endif %}>빌라 (연립/다세대)</option>
-      <option value="MULTI_HOUSE" {% if filters.category == 'MULTI_HOUSE' %}selected{% endif %}>다가구주택</option>
-      <option value="COMMERCIAL_HOUSE" {% if filters.category == 'COMMERCIAL_HOUSE' %}selected{% endif %}>근린주택 (상가주택)</option>
-    </select>
-
-    <select name="min_fail" class="custom-select" aria-label="최소 유찰횟수 선택">
-      <option value="">유찰횟수 전체</option>
-      <option value="1" {% if filters.min_fail == '1' %}selected{% endif %}>1회 이상 유찰</option>
-      <option value="2" {% if filters.min_fail == '2' %}selected{% endif %}>2회 이상 유찰</option>
-      <option value="3" {% if filters.min_fail == '3' %}selected{% endif %}>3회 이상 유찰</option>
-    </select>
-
-    <select name="min_grade" class="custom-select" aria-label="최소 입지등급 선택">
-      <option value="">입지등급 전체</option>
-      <option value="S" {% if filters.min_grade == 'S' %}selected{% endif %}>S등급만 보기</option>
-      <option value="A" {% if filters.min_grade == 'A' %}selected{% endif %}>A등급 이상 보기</option>
-      <option value="B" {% if filters.min_grade == 'B' %}selected{% endif %}>B등급 이상 보기</option>
-    </select>
-
-    <label class="filter-check">
-      <input type="checkbox" name="exclude_risk" value="1" {% if filters.exclude_risk %}checked{% endif %}>
-      <span>위험물건 제외</span>
-      <button type="button" class="c-tip-btn"
-              data-tooltip-title="위험물건 제외 필터"
-              data-tooltip="체크하시면 ① 낙찰자가 보증금을 떠안는 선순위 인수권리 물건, ② 이행강제금 위험이 있는 위반건축물(불법증축), ③ 개인 소유 도로(사도/맹지) 물건을 목록에서 한 번에 걸러냅니다.">?</button>
-    </label>
-
-    <input type="text" name="q" value="{{ filters.q }}" placeholder="사건번호 / 도로명 / 건물명 검색">
-
-    <div class="filter-action-group">
-      <button type="submit" class="btn btn-primary">필터 적용</button>
-      <a href="{% url 'dashboard:index' %}" class="btn" style="text-decoration:none; text-align:center;">초기화</a>
-    </div>
-  </form>
+  <div id="active-filter-bar" class="active-filter-bar no-print" hidden aria-label="적용 중인 필터"></div>
 </header>
 
+<div id="mobile-sheet-backdrop" class="mobile-sheet-backdrop no-print" aria-hidden="true"></div>
+
 <main id="workspace-layout" class="workspace-layout">
-  <!-- 좌측 접이식 물건 리스트 패널 -->
-  <aside class="master-sidebar" id="master-case-list-container">
-    {% include "dashboard/partials/case_list.html" %}
+  <!-- 좌측 접이식 물건 리스트 패널 (모바일에서는 전체/드로어 시트) -->
+  <aside class="master-sidebar" aria-label="경매 물건 목록">
+    <div class="mobile-sidebar-topbar">
+      <span class="mobile-sidebar-title">📋 경매 물건 목록</span>
+      <div class="mobile-sidebar-actions">
+        <button type="button" id="mobile-sidebar-filter-btn" class="btn btn-sm">🔍 상세필터</button>
+        <button type="button" id="mobile-sidebar-close-btn" class="mobile-sheet-close-btn" aria-label="목록 닫기">✕ 닫기</button>
+      </div>
+    </div>
+    <div class="mobile-sidebar-quickbar">
+      <input type="search"
+             id="mobile-quick-search"
+             class="mobile-quick-search-input"
+             value="{{ filters.q }}"
+             placeholder="사건번호·도로명·건물명 빠른 검색"
+             aria-label="목록 내 빠른 검색">
+      <label class="mobile-quick-risk-toggle">
+        <input type="checkbox" id="mobile-quick-risk" {% if filters.only_risk %}checked{% endif %}>
+        <span>위험만</span>
+      </label>
+    </div>
+    <div id="master-case-list-container" class="master-sidebar-scroll">
+      {% include "dashboard/partials/case_list.html" %}
+    </div>
   </aside>
 
   <!-- 우측 1페이지 종합 분석 보고서 패널 (HTMX 비동기 교체 영역) -->
@@ -99,4 +211,20 @@
     {% include "dashboard/partials/report_detail.html" %}
   </section>
 </main>
+
+<nav class="mobile-bottom-bar no-print" aria-label="모바일 빠른 메뉴">
+  <button type="button" id="mobile-bottom-list-btn" class="mobile-bottom-btn mobile-bottom-btn-primary">
+    <span>📋 물건 목록</span>
+    <span class="mobile-bottom-count">{{ total_count }}건</span>
+  </button>
+  <button type="button" id="mobile-bottom-filter-btn" class="mobile-bottom-btn">
+    <span>🔍 필터</span>
+  </button>
+  <button type="button" id="mobile-bottom-top-btn" class="mobile-bottom-btn">
+    <span>▲ 맨 위로</span>
+  </button>
+</nav>
+
+<button type="button" id="scroll-top-btn" class="scroll-top-btn no-print" aria-label="맨 위로 이동">▲ 맨 위로</button>
+<div id="app-toast" class="app-toast no-print" role="status" aria-live="polite"></div>
 {% endblock %}

@@ -167,3 +167,82 @@ class Phase2CrawlerAndParserTest(TestCase):
         with self.assertRaises(CourtAuctionBlockedError):
             live_client._validate_payload({'status': 200, 'data': {'ipcheck': False}}, '/pgj/test')
         cache.clear()
+
+    def test_region_pagination_collects_over_50_items_and_stops_on_duplicate(self):
+        import asyncio
+        from unittest.mock import AsyncMock
+        from auctions.crawler.collector import CourtAuctionCollector
+
+        region = TargetRegion.objects.create(
+            court_code='2110',
+            court_name='서울중앙지방법원',
+            sido='서울특별시',
+            sigungu='관악구',
+            lawd_cd='11620',
+            is_active=True,
+        )
+
+        def make_row(idx: int) -> dict:
+            return {
+                'boCd': '2110',
+                'saNo': f'202601300{idx:05d}',
+                'srnSaNo': f'2026타경{idx:05d}',
+                'maemulSer': '1',
+                'jiwonNm': '서울중앙지방법원',
+                'jpDeptNm': '경매1계',
+                'gamevalAmt': '500000000',
+                'minmaePrice': '400000000',
+                'yuchalCnt': '1',
+                'maeGiil': '20261224',
+                'dspslUsgNm': '아파트',
+                'hjguSido': '서울특별시',
+                'hjguSigu': '관악구',
+                'hjguDong': '봉천동',
+                'daepyoLotno': f'{idx}-1',
+                'buldNm': f'테스트아파트{idx}',
+                'printSt': f'서울특별시 관악구 봉천로 {idx}',
+                'pjbBuldList': '84.0㎡',
+            }
+
+        page1 = [make_row(i) for i in range(1, 51)]
+        page2 = [make_row(i) for i in range(51, 76)]
+        page_comm = [{**make_row(76), 'dspslUsgNm': '근린주택', 'sclsUtilCd': ''}]
+
+        collector = CourtAuctionCollector(fast_test_mode=True, use_live_site=True, fetch_case_details=False)
+        collector.pgj_client.search_region_properties = AsyncMock(side_effect=[page1, page2, page_comm])
+
+        bundles = asyncio.run(collector.fetch_region_bundles(region))
+        self.assertEqual(len(bundles), 76)
+        self.assertEqual(collector.pgj_client.search_region_properties.await_count, 3)
+
+        # 서버가 page_no를 무시하고 같은 1페이지를 반복 반환할 경우 2페이지에서 즉시 중단되는지 검증
+        collector_dup = CourtAuctionCollector(fast_test_mode=True, use_live_site=True, fetch_case_details=False)
+        collector_dup.pgj_client.search_region_properties = AsyncMock(side_effect=[page1, page1, []])
+        bundles_dup = asyncio.run(collector_dup.fetch_region_bundles(region))
+        self.assertEqual(len(bundles_dup), 50)
+        self.assertEqual(collector_dup.pgj_client.search_region_properties.await_count, 3)
+
+    def test_classify_target_category_multi_and_commercial_house(self):
+        from auctions.crawler.pgj_live_client import classify_target_category
+
+        # 비고(mulBigo)에 인근 아파트가 언급돼도 공식 용도명이 다가구주택이면 MULTI_HOUSE로 분류
+        self.assertEqual(
+            classify_target_category({'dspslUsgNm': '다가구주택', 'mulBigo': 'OO아파트 인근, 다세대 밀집지역'}),
+            'MULTI_HOUSE',
+        )
+        # 근린생활시설이지만 표제부에 주택/원룸이 포함된 경우 COMMERCIAL_HOUSE로 분류
+        self.assertEqual(
+            classify_target_category({'dspslUsgNm': '근린생활시설', 'pjbBuldList': '1층 소매점, 2~3층 주택'}),
+            'COMMERCIAL_HOUSE',
+        )
+        self.assertEqual(
+            classify_target_category({'dspslUsgNm': '근린주택'}),
+            'COMMERCIAL_HOUSE',
+        )
+        self.assertEqual(
+            classify_target_category({'dspslUsgNm': '다중주택'}),
+            'MULTI_HOUSE',
+        )
+        # 순수 상가/공장은 제외(None)
+        self.assertIsNone(classify_target_category({'dspslUsgNm': '근린생활시설', 'pjbBuldList': '1층 사무실'}))
+        self.assertIsNone(classify_target_category({'dspslUsgNm': '공장'}))

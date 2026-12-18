@@ -1,52 +1,140 @@
 {% load humanize korean_currency %}
-{% for item in cases %}
-<div class="case-card-item {% if case and item.id == case.id %}active{% endif %}"
-     hx-get="{% url 'dashboard:case_report_partial' item.id %}"
-     hx-target="#report-detail-container"
-     hx-swap="innerHTML">
-
-  <!-- [1줄] 건물명/소재지 & 입지 등급 -->
-  <div class="case-card-line1">
-    <div class="case-title">
-      <span class="case-cat-tag">{{ item.get_category_display }}</span>
-      {{ item.property.bldg_name|default:item.property.road_addr }}
-    </div>
-    <span class="grade-pill grade-{{ item.property.location_grade }}"
-          data-tooltip-title="입지 {{ item.property.location_grade }}등급 ({{ item.property.location_total_score }}점)"
-          data-tooltip="교통(역세권)·학군·상권·도로/지형 4개 항목을 100점 만점으로 평가한 종합 입지 등급입니다. (S: 88점↑, A: 78점↑, B: 65점↑, C: 65점 미만)">
-      {{ item.property.location_grade }}
-    </span>
-  </div>
-
-  <!-- [2줄] 최저가(크고 굵게) & 감정가 대비율 -->
-  <div class="case-card-line2">
-    <span class="case-min-price">최저 {{ item.min_price|krw_readable }}</span>
-    <span class="case-appraisal-sub">감정 {{ item.appraisal_price|krw_short }} ({{ item.min_price_ratio }}%)</span>
-  </div>
-
-  <!-- [3줄] 신호등 안전 뱃지 + 사건번호/기일 -->
-  <div class="case-card-line3">
-    <div class="case-signal-badges">
-      {% if not item.has_assumed_right and not item.property.is_violated and item.property.road_ownership == 'PUBLIC' %}
-        <span class="badge badge-safe">🟢 권리·건물 양호</span>
-      {% else %}
-        {% if item.has_assumed_right %}
-          <span class="badge badge-danger">🔴 인수권리</span>
-        {% endif %}
-        {% if item.property.is_violated %}
-          <span class="badge badge-danger">🔴 위반건축물</span>
-        {% endif %}
-        {% if item.property.road_ownership != 'PUBLIC' %}
-          <span class="badge badge-warn">🟡 사도/도로주의</span>
-        {% endif %}
-      {% endif %}
-      <span class="badge badge-info">유찰 {{ item.fail_count }}회</span>
-    </div>
-    <span class="case-meta-date">{{ item.case_no }} · {{ item.next_auction_date|date:"m/d" }}</span>
-  </div>
+<div class="sidebar-list-header">
+  <span>조회 결과 <strong>{{ total_count|default:0 }}건</strong></span>
+  <span class="sidebar-sort-hint">{{ sort_label|default:"매각기일 임박순" }}</span>
 </div>
+{% for group in case_groups %}
+  {% if not group.is_multi %}
+    {% with item=group.rep %}
+    <div class="case-card-item {% if case and item.id == case.id %}active{% endif %}"
+         data-case-id="{{ item.id }}"
+         hx-get="{% url 'dashboard:case_report_partial' item.id %}"
+         hx-target="#report-detail-container"
+         hx-swap="innerHTML">
+      <div class="case-card-line1">
+        <div class="case-title">
+          <span class="case-cat-tag">{{ item.get_category_display }}</span>
+          {{ item.property.bldg_name|default:item.property.road_addr }}
+          {% if item.property.unit_label %}<span class="case-unit-tag">{{ item.property.unit_label }}</span>{% endif %}
+        </div>
+        <span class="grade-pill grade-{{ item.property.location_grade }}"
+              data-tooltip-title="입지 {{ item.property.location_grade }}등급 ({{ item.property.location_total_score }}점)"
+              data-tooltip="교통(역세권)·학군·상권·도로/지형 4개 항목을 100점 만점으로 평가한 종합 입지 등급입니다. (S: 88점↑, A: 78점↑, B: 65점↑, C: 65점 미만)">
+          {{ item.property.location_grade }}
+        </span>
+      </div>
+
+      <div class="case-card-line2">
+        <span class="case-min-price">최저 {{ item.min_price|krw_readable }}</span>
+        <span class="case-appraisal-sub">감정 {{ item.appraisal_price|krw_short }} · <strong>{{ item.min_price_ratio }}%</strong></span>
+      </div>
+
+      <div class="case-card-line3">
+        <div class="case-signal-badges">
+          {% if not item.is_risky %}
+            <span class="badge badge-safe badge-compact">권리 양호</span>
+          {% else %}
+            {% if item.has_assumed_right %}
+              <span class="badge badge-danger badge-compact">인수권리</span>
+            {% endif %}
+            {% if item.property.is_violated %}
+              <span class="badge badge-danger badge-compact">위반건축</span>
+            {% endif %}
+            {% if item.property.road_ownership != 'PUBLIC' %}
+              <span class="badge badge-warn badge-compact">도로주의</span>
+            {% endif %}
+            {% for rf in item.risk_flags %}
+              {% if rf != '선순위 인수권리 주의' and rf != '위반건축물(불법증축)' and rf != '사도/맹지 위험' %}
+                <span class="badge badge-danger badge-compact">{{ rf }}</span>
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+          <span class="badge badge-info badge-compact">유찰 {{ item.fail_count }}회</span>
+        </div>
+        <span class="case-meta-date">{{ item.case_no }} · {{ item.next_auction_date|date:"m/d" }}</span>
+      </div>
+    </div>
+    {% endwith %}
+  {% else %}
+    <div class="case-group {% if group.has_active %}is-open{% endif %}" data-group-key="{{ group.key }}">
+      <button type="button"
+              class="case-group-header"
+              aria-expanded="{% if group.has_active %}true{% else %}false{% endif %}">
+        <div class="case-group-top">
+          <div class="case-group-title-wrap">
+            <span class="case-group-caseno">{{ group.case_no }}</span>
+            <span class="case-group-count">총 {{ group.count }}건</span>
+          </div>
+          <span class="case-group-chevron" aria-hidden="true">▾</span>
+        </div>
+        <div class="case-group-addr">
+          {{ group.rep.property.bldg_name|default:group.rep.property.road_addr }}
+        </div>
+        <div class="case-group-meta">
+          <span>
+            최저 {{ group.min_price_low|krw_short }}{% if group.min_price_low != group.min_price_high %} ~ {{ group.min_price_high|krw_short }}{% endif %}
+          </span>
+          <span>{{ group.court_name }} · {{ group.next_auction_date|date:"m/d" }}</span>
+        </div>
+      </button>
+
+      <div class="case-group-items">
+        {% for item in group.items %}
+        <div class="case-card-item case-card-subitem {% if case and item.id == case.id %}active{% endif %}"
+             data-case-id="{{ item.id }}"
+             hx-get="{% url 'dashboard:case_report_partial' item.id %}"
+             hx-target="#report-detail-container"
+             hx-swap="innerHTML">
+          <div class="case-card-line1">
+            <div class="case-title">
+              <span class="case-item-no-tag">물건 {{ item.item_no }}</span>
+              <span class="case-cat-tag">{{ item.get_category_display }}</span>
+              {{ item.property.bldg_name|default:item.property.road_addr }}
+              {% if item.property.unit_label %}<span class="case-unit-tag">{{ item.property.unit_label }}</span>{% endif %}
+            </div>
+            <span class="grade-pill grade-{{ item.property.location_grade }}"
+                  data-tooltip-title="입지 {{ item.property.location_grade }}등급 ({{ item.property.location_total_score }}점)"
+                  data-tooltip="교통(역세권)·학군·상권·도로/지형 4개 항목을 100점 만점으로 평가한 종합 입지 등급입니다. (S: 88점↑, A: 78점↑, B: 65점↑, C: 65점 미만)">
+              {{ item.property.location_grade }}
+            </span>
+          </div>
+
+          <div class="case-card-line2">
+            <span class="case-min-price">최저 {{ item.min_price|krw_readable }}</span>
+            <span class="case-appraisal-sub">감정 {{ item.appraisal_price|krw_short }} · <strong>{{ item.min_price_ratio }}%</strong></span>
+          </div>
+
+          <div class="case-card-line3">
+            <div class="case-signal-badges">
+              {% if not item.is_risky %}
+                <span class="badge badge-safe badge-compact">권리 양호</span>
+              {% else %}
+                {% if item.has_assumed_right %}
+                  <span class="badge badge-danger badge-compact">인수권리</span>
+                {% endif %}
+                {% if item.property.is_violated %}
+                  <span class="badge badge-danger badge-compact">위반건축</span>
+                {% endif %}
+                {% if item.property.road_ownership != 'PUBLIC' %}
+                  <span class="badge badge-warn badge-compact">도로주의</span>
+                {% endif %}
+                {% for rf in item.risk_flags %}
+                  {% if rf != '선순위 인수권리 주의' and rf != '위반건축물(불법증축)' and rf != '사도/맹지 위험' %}
+                    <span class="badge badge-danger badge-compact">{{ rf }}</span>
+                  {% endif %}
+                {% endfor %}
+              {% endif %}
+              <span class="badge badge-info badge-compact">유찰 {{ item.fail_count }}회</span>
+            </div>
+            <span class="case-meta-date">매각 {{ item.next_auction_date|date:"m/d" }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
 {% empty %}
-<div style="padding:36px 20px; text-align:center; color:#57534e; font-size:16px;">
+<div class="empty-list-state">
   조건에 일치하는 경매 물건이 없습니다.<br>상단 필터를 초기화하거나 조건을 완화해 주세요.
 </div>
 {% endfor %}

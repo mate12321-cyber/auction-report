@@ -41,30 +41,37 @@
 </div>
 
 <div class="table-responsive">
-  <table class="report-table">
+  <table class="report-table dividend-table">
     <thead>
       <tr>
-        <th>구분</th>
-        <th>권리자 / 임차인</th>
-        <th>권리종류 (우선순위 기준일)</th>
-        <th>적용 배당단계</th>
-        <th class="num">청구/보증금액</th>
+        <th>권리자 / 구분</th>
+        <th>권리종류 · 기준일</th>
+        <th>배당단계</th>
+        <th class="num">청구/보증금</th>
         <th class="num">배당 수령액 (받는 금액)</th>
-        <th class="num">미배당액 (못 받는 금액)</th>
         <th>소멸 / 매수인 인수</th>
       </tr>
     </thead>
     <tbody>
       {% for row in dividend.all_rows %}
       <tr>
-        <td>{{ row.kind }}</td>
-        <td><strong>{{ row.holder }}</strong></td>
-        <td>{{ row.right_type }} <span class="sub-date">({{ row.priority_date }})</span></td>
+        <td>
+          <div class="table-primary-text">{{ row.holder }}</div>
+          <div class="sub-date">{{ row.kind }}</div>
+        </td>
+        <td>
+          <div>{{ row.right_type }}</div>
+          <div class="sub-date">기준일: {{ row.priority_date }}</div>
+        </td>
         <td>{{ row.step_note }}</td>
         <td class="num">{{ row.claim_amount|krw_readable }}</td>
-        <td class="num" style="font-weight:800; color:#1e40af;">{{ row.received_amount|krw_readable }}</td>
-        <td class="num" style="color:{% if row.unpaid_amount > 0 %}#b45309{% else %}#57534e{% endif %};">
-          {{ row.unpaid_amount|krw_readable }}
+        <td class="num">
+          <div class="dividend-received-val">{{ row.received_amount|krw_readable }}</div>
+          {% if row.unpaid_amount > 0 %}
+            <div class="dividend-unpaid-sub">미배당 {{ row.unpaid_amount|krw_readable }}</div>
+          {% else %}
+            <div class="sub-date">미배당 0원</div>
+          {% endif %}
         </td>
         <td>
           {% if row.is_assumed %}
@@ -78,7 +85,7 @@
       </tr>
       {% empty %}
       <tr>
-        <td colspan="8" style="text-align:center; color:#57534e; padding:18px;">등록된 배당 참여 임차인 또는 등기 채권자가 없습니다.</td>
+        <td colspan="6" class="table-empty-cell">등록된 배당 참여 임차인 또는 등기 채권자가 없습니다.</td>
       </tr>
       {% endfor %}
     </tbody>

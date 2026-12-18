@@ -94,7 +94,7 @@ class Phase4RightsDividendAndPdfTest(TestCase):
             dividend_req_date=None,
             deposit=150_000_000,
         )
-        # 임차인 2: 소액임차인 (서울 1.65억 이하 -> 최우선변제 5,500만원 대상, 보증금 8,000만원, 2022-04-01 확정/배당요구)
+        # 임차인 2: 소액임차인 (말소기준권리 2021-06-01 당시 서울 1.5억 이하 -> 최우선변제 5,000만원 대상, 보증금 8,000만원, 2022-04-01 확정/배당요구)
         Tenant.objects.create(
             case=self.case,
             name='박소액',
@@ -116,11 +116,11 @@ class Phase4RightsDividendAndPdfTest(TestCase):
         self.assertIn('선순위 인수권리 주의', summary['risk_flags'])
 
         # [시나리오 A] 낮은 입찰가(5.5억원):
-        # 집행비용(660만) -> 소액최우선변제(박소액 5,500만) -> 당해세(2,000만) -> 1순위 국민은행(일부배당 4억6,840만), 후순위 새마을금고 0원
+        # 집행비용(660만) -> 소액최우선변제(박소액 5,000만) -> 당해세(2,000만) -> 1순위 국민은행(일부배당), 후순위 새마을금고 0원
         sim_low = simulate_dividend_distribution(self.case, 550_000_000)
         self.assertEqual(sim_low['total_assumed_amount'], 150_000_000)
         by_holder_low = {r['holder']: r for r in sim_low['all_rows']}
-        self.assertEqual(by_holder_low['박*액 (201호)']['received_amount'], 55_000_000)
+        self.assertEqual(by_holder_low['박*액 (201호)']['received_amount'], 50_000_000)
         self.assertEqual(by_holder_low['관악세무서(당해세)']['received_amount'], 20_000_000)
         self.assertEqual(by_holder_low['새마을금고']['received_amount'], 0)
         self.assertTrue(by_holder_low['김*순 (401호)']['is_assumed'])
@@ -133,6 +133,37 @@ class Phase4RightsDividendAndPdfTest(TestCase):
         self.assertEqual(by_holder_high['박*액 (201호)']['received_amount'], 80_000_000)
         self.assertEqual(by_holder_high['새마을금고']['received_amount'], 300_000_000)
         self.assertGreater(sim_high['surplus_to_owner'], 0)
+
+    def test_opposability_next_day_and_moved_out_and_historical_threshold(self):
+        """전입 익일 0시 법리(== 후순위), 타 주소 전출 상실, 시기별 소액임차인 기준 검증"""
+        # 1) 말소기준권리일(2021-06-01)과 같은 날 전입한 임차인은 대항력 없음
+        same_day = Tenant.objects.create(
+            case=self.case,
+            name='이동일',
+            occupied_part='102호',
+            usage='주거',
+            move_in_date=date(2021, 6, 1),
+            fixed_date=date(2021, 6, 1),
+            dividend_req_date=None,
+            deposit=90_000_000,
+        )
+        # 2) 선순위 전입이지만 타 주소 전출이 비고에 기재된 임차인은 대항력 상실
+        moved = Tenant.objects.create(
+            case=self.case,
+            name='최전출',
+            occupied_part='103호',
+            usage='주거',
+            move_in_date=date(2019, 1, 10),
+            fixed_date=date(2019, 1, 10),
+            dividend_req_date=date(2026, 3, 15),
+            deposit=120_000_000,
+            note='2025. 12. 11. 타 주소로 전출',
+        )
+        analyze_rights_and_red_flags(self.case)
+        same_day.refresh_from_db()
+        moved.refresh_from_db()
+        self.assertFalse(same_day.is_senior)
+        self.assertFalse(moved.is_senior)
 
     def test_registry_pdf_parser_and_upload_api(self):
         # 인터넷등기소 형식 PDF를 PyMuPDF로 직접 생성 후 파싱 및 API 업로드 검증
@@ -200,10 +231,50 @@ class Phase4RightsDividendAndPdfTest(TestCase):
         self.assertIn('0. 종합분석 결과', html)
         self.assertIn('sim-bid-price-input', html)
         self.assertIn('iros.go.kr', html)
-        self.assertIn('ms=', html)
+        self.assertIn('m.land.naver.com/map/', html)
 
         # 7) 원 단위 콤마 입찰가 배당 시뮬레이터 파라미터 검증
         div_url = reverse('analysis:simulate_dividend', args=[self.case.id])
         r_div = self.client.get(div_url, {'bid_price': '712,345,678'})
         self.assertEqual(r_div.status_code, 200)
         self.assertEqual(r_div.json()['bid_price'], 712_345_678)
+
+        # 8) 온디맨드 대법원 최신 상세 가져오기 + 저장된 원본 PDF 우선 서빙 검증
+        from unittest.mock import patch, AsyncMock
+        mock_detail = {
+            'dlt_dstrtDemnLstprdDts': [{'dstrtDemnLstprdYmd': '20260715'}],
+            'dlt_rletCsGdsDtsDxdyInf': [{'dspslGdsSeq': '1', 'dspslDxdyYmd': '20260820', 'lwsDspslPrc': '700000000', 'rsltCd': '진행예정'}],
+            'dlt_rletCsIntrpsLst': [{'auctnIntrpsDvsNm1': '채권자', 'intrpsNm1': '국민은행'}],
+        }
+        with patch('analysis.services.court_original_fetcher.CourtAuctionPgjLiveClient.fetch_case_detail', new=AsyncMock(return_value=mock_detail)), \
+             patch('analysis.services.court_original_fetcher._download_court_docs_via_playwright', new=AsyncMock(return_value=({'appraisal': False, 'survey': False, 'spec': False, 'delivery': False}, False))):
+            fetch_url = reverse('analysis:fetch_court_original', args=[self.case.id])
+            rf = self.client.post(fetch_url)
+            self.assertEqual(rf.status_code, 200)
+            self.assertEqual(rf.json()['status'], 'OK')
+            self.case.refresh_from_db()
+            self.assertEqual(self.case.dividend_req_deadline.strftime('%Y-%m-%d'), '2026-07-15')
+
+        # 동일 사건번호의 두 번째 물건번호(item_no=2)는 네트워크 호출 없이 형제 물건 데이터 재사용 검증
+        sibling_case = AuctionCase.objects.create(
+            property=self.prop,
+            region=self.case.region,
+            case_no=self.case.case_no,
+            item_no=2,
+            category=self.case.category,
+            appraisal_price=500_000_000,
+            min_price=400_000_000,
+        )
+        rf2 = self.client.post(reverse('analysis:fetch_court_original', args=[sibling_case.id]))
+        self.assertEqual(rf2.status_code, 200)
+        self.assertEqual(rf2.json().get('reused_from_case_id'), self.case.id)
+        self.assertEqual(rf2.json().get('message', '').count('(캐시 재사용)'), 1)
+
+        # 원본 사건이나 세 번째 물건에서 반복 재사용해도 '(캐시 재사용)' 문구가 중복 누적되지 않아야 함
+        rf_again = self.client.post(reverse('analysis:fetch_court_original', args=[sibling_case.id]))
+        self.assertEqual(rf_again.status_code, 200)
+        self.assertEqual(rf_again.json().get('message', '').count('(캐시 재사용)'), 1)
+
+        rf_orig = self.client.post(reverse('analysis:fetch_court_original', args=[self.case.id]))
+        self.assertEqual(rf_orig.status_code, 200)
+        self.assertEqual(rf_orig.json().get('message', '').count('(캐시 재사용)'), 1)

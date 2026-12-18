@@ -1,6 +1,14 @@
+import re
 from django.db import models
 
 PYEONG_DIVISOR = 3.3058
+_UNIT_LABEL_RE = re.compile(
+    r'(?:^|[\s,])'
+    r'(?P<dong>(?:제?\d+|[가-하A-Za-z]|상가|관리|본관|별관|신관)동)?\s*'
+    r'(?P<floor>(?:지하|지)?\d+층)?\s*'
+    r'(?P<ho>(?:지하|지|B)?\d+(?:-\d+)?호)'
+    r'(?=\s*(?:\(|$))'
+)
 
 
 class Property(models.Model):
@@ -110,6 +118,7 @@ class Property(models.Model):
     lat = models.FloatField('위도', null=True, blank=True)
     lng = models.FloatField('경도', null=True, blank=True)
     naver_land_complex_no = models.CharField('네이버 부동산 단지번호', max_length=30, blank=True, default='')
+    data_sources = models.JSONField('데이터 출처(실조회/추정 JSON)', default=dict, blank=True)
     created_at = models.DateTimeField('생성일시', auto_now_add=True)
     updated_at = models.DateTimeField('수정일시', auto_now=True)
 
@@ -129,6 +138,34 @@ class Property(models.Model):
     @property
     def bldg_area_pyeong(self) -> float:
         return round(self.bldg_area_m2 / PYEONG_DIVISOR, 2) if self.bldg_area_m2 else 0.0
+
+    @property
+    def unit_label(self) -> str:
+        """도로명·지번 주소에서 동/호수 식별 라벨(예: '102동 1001호')을 추출한다."""
+        bldg = (self.bldg_name or '').strip()
+        if not bldg:
+            return ''
+
+        for addr in (self.road_addr, self.jibun_addr):
+            text = (addr or '').strip()
+            if not text:
+                continue
+            m = _UNIT_LABEL_RE.search(text)
+            if not m:
+                continue
+            parts = []
+            if m.group('dong'):
+                parts.append(m.group('dong'))
+            floor = m.group('floor')
+            if floor and floor.startswith('지'):
+                parts.append(floor)
+            if m.group('ho'):
+                parts.append(m.group('ho'))
+            unit = ' '.join(parts)
+            if unit and unit not in bldg:
+                return unit
+            return ''
+        return ''
 
 
 class MarketPrice(models.Model):

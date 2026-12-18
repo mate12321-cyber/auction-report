@@ -22,6 +22,12 @@
       openSelectWrapper.classList.remove('is-open');
       const trig = openSelectWrapper.querySelector('.c-select-trigger');
       if (trig) trig.setAttribute('aria-expanded', 'false');
+      const openMenu = openSelectWrapper.querySelector('.c-select-menu');
+      if (openMenu) {
+        openMenu.style.top = '';
+        openMenu.style.bottom = '';
+        openMenu.style.maxHeight = '';
+      }
       openSelectWrapper = null;
     }
     if (selectBackdrop) {
@@ -142,8 +148,23 @@
         wrapper.classList.add('is-open');
         trigger.setAttribute('aria-expanded', 'true');
         openSelectWrapper = wrapper;
-        if (window.innerWidth <= 768) {
+        const inMobileFilterSheet = Boolean(wrapper.closest('.filter-bar.is-open, .filter-bar.mobile-open'));
+        if (window.innerWidth <= 768 && !inMobileFilterSheet) {
           ensureSelectBackdrop().classList.add('is-visible');
+        }
+        if (inMobileFilterSheet) {
+          const rect = trigger.getBoundingClientRect();
+          const spaceBelow = window.innerHeight - rect.bottom - 12;
+          const spaceAbove = rect.top - 12;
+          if (spaceBelow < 150 && spaceAbove > spaceBelow) {
+            menu.style.top = 'auto';
+            menu.style.bottom = 'calc(100% + 4px)';
+            menu.style.maxHeight = Math.max(120, Math.min(240, Math.floor(spaceAbove))) + 'px';
+          } else {
+            menu.style.top = 'calc(100% + 4px)';
+            menu.style.bottom = 'auto';
+            menu.style.maxHeight = Math.max(110, Math.min(240, Math.floor(spaceBelow))) + 'px';
+          }
         }
         const selectedBtn = menu.querySelector('.c-select-option.is-selected');
         if (selectedBtn) {
@@ -184,6 +205,8 @@
       });
     }
   }
+
+  window.syncCustomSelect = syncCustomSelectFromNative;
 
   function initCustomSelects(root = document) {
     root.querySelectorAll('select.custom-select, form.filter-bar select').forEach(enhanceNativeSelect);

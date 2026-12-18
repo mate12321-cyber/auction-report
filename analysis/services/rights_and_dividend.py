@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 import re
 import pymupdf as fitz
 from auctions.models import AuctionCase, RegistryRecord
@@ -15,12 +15,21 @@ RED_FLAG_RULES = [
     ('위반건축물(불법증축)', ['위반건축물', '불법증축', '무단증축', '무단확장', '이행강제금']),
     ('유치권 신고', ['유치권']),
     ('법정지상권', ['법정지상권', '분묘기지권']),
-    ('지분매각', ['지분매각', '공유지분']),
+    ('지분매각', ['지분매각', '공유지분', '지분에 근저당', '별도등기']),
     ('선순위 가처분', ['가처분']),
     ('대지권 미등기', ['대지권미등기', '대지권 미등기']),
     ('사도/맹지 위험', ['맹지', '사도', '개인소유 도로']),
     ('재매각 사건', ['재매각', '특별매각조건']),
 ]
+
+ASSUMED_TENANT_SPEC_KEYWORDS = (
+    '매수인에게 대항할 수 있는',
+    '대항력 있는 임차',
+    '대항력 여지',
+    '잔액을 매수인이 인수',
+    '잔액은 매수인에게 인수',
+)
+WAIVER_SPEC_KEYWORDS = ('대항력 포기', '대항력은 포기')
 
 
 def determine_earliest_base_right(case: AuctionCase) -> tuple[date | None, str]:
@@ -38,6 +47,12 @@ def determine_earliest_base_right(case: AuctionCase) -> tuple[date | None, str]:
 
     candidates.sort(key=lambda x: x[0])
     return candidates[0]
+
+
+def _is_tenant_moved_out(tenant) -> bool:
+    """비고란 등에 타 주소 전출 또는 대항력 상실/포기가 명시된 경우 True."""
+    note = (getattr(tenant, 'note', '') or '').strip()
+    return any(k in note for k in ('전출', '대항력 상실', '대항력상실', '대항력 포기', '대항력포기'))
 
 
 def analyze_rights_and_red_flags(case: AuctionCase) -> dict:
@@ -71,11 +86,12 @@ def analyze_rights_and_red_flags(case: AuctionCase) -> dict:
             rec.is_base_right = bool(base_dt and rec.receipt_date == base_dt and any(k in rec.right_type for k in EXTINGUISHING_BASE_RIGHTS))
         rec.save(update_fields=['is_extinguished', 'is_base_right'])
 
-    # 임차인 대항력(선순위) 판별
+    # 임차인 대항력(선순위) 판별: 전입신고(사업자등록) 익일 0시 효력 -> move_in_date < base_dt
     senior_tenants_count = 0
     assumed_deposit_prelim = 0
     for tenant in case.tenants.all():
-        is_senior = bool(tenant.move_in_date and base_dt and tenant.move_in_date <= base_dt)
+        moved_out = _is_tenant_moved_out(tenant)
+        is_senior = bool(not moved_out and tenant.move_in_date and base_dt and tenant.move_in_date < base_dt)
         if tenant.is_senior != is_senior:
             tenant.is_senior = is_senior
             tenant.save(update_fields=['is_senior'])
@@ -92,13 +108,23 @@ def analyze_rights_and_red_flags(case: AuctionCase) -> dict:
     # 최저매각가 기준 실제 배당 시뮬레이션을 돌려 배당요구한 선순위 임차인의 미배당 잔액 인수분까지 정밀 합산
     sim_at_min_price = simulate_dividend_distribution(case, case.min_price or case.appraisal_price)
     total_assumed_deposit = sim_at_min_price['total_assumed_amount']
-    has_assumed = bool(total_assumed_deposit > 0 or has_senior_registry_right or senior_tenants_count > 0 and assumed_deposit_prelim > 0)
+    spec_text = ' '.join(case.spec_warnings or [])
+    has_spec_assumed_tenant = (
+        any(kw in spec_text for kw in ASSUMED_TENANT_SPEC_KEYWORDS)
+        and not any(wk in spec_text for wk in WAIVER_SPEC_KEYWORDS)
+    )
+    has_assumed = bool(
+        total_assumed_deposit > 0
+        or has_senior_registry_right
+        or (senior_tenants_count > 0 and assumed_deposit_prelim > 0)
+        or has_spec_assumed_tenant
+    )
 
     # Red Flag 키워드 탐지
     prop = case.property
     combined_corpus = ' '.join(
         [
-            ' '.join(case.spec_warnings or []),
+            spec_text,
             case.survey_summary or '',
             case.appraisal_summary or '',
             prop.violation_detail or '',
@@ -119,6 +145,10 @@ def analyze_rights_and_red_flags(case: AuctionCase) -> dict:
         if badge_label not in flags and any(kw in combined_corpus for kw in keywords):
             flags.append(badge_label)
 
+    if '사도/맹지 위험' in flags and prop.road_ownership == 'PUBLIC':
+        prop.road_ownership = 'LANDLOCKED' if '맹지' in combined_corpus else 'PRIVATE'
+        prop.save(update_fields=['road_ownership'])
+
     case.has_assumed_right = has_assumed
     case.assumed_deposit = total_assumed_deposit
     case.risk_flags = flags
@@ -135,18 +165,60 @@ def analyze_rights_and_red_flags(case: AuctionCase) -> dict:
 # ==============================================================================
 # 2. 법정 배당순위 기반 실시간 배당 시뮬레이션 엔진
 # ==============================================================================
-def get_small_tenant_threshold(sido: str) -> tuple[int, int]:
+def _classify_small_tenant_region(sido: str, sigungu: str = '') -> str:
+    """시도·시군구 명칭을 임대차보호법 소액임차인 지역 권역(SEOUL/METRO_OVER/METRO/OTHER)으로 분류한다."""
+    full = f"{sido or ''} {sigungu or ''}"
+    if '서울' in full:
+        return 'SEOUL'
+    if any(k in full for k in ('인천', '세종', '용인', '화성', '김포', '수원', '성남', '고양', '부천', '안양', '과천', '광명', '하남', '의정부', '구리', '남양주', '시흥', '군포', '의왕', '경기')):
+        if any(k in full for k in ('안산', '광주', '파주', '이천', '평택', '용인', '화성', '김포')):
+            # 용인·화성·김포는 과밀억제준용, 안산·광주·파주·이천·평택은 광역시권
+            if any(k in full for k in ('용인', '화성', '김포')):
+                return 'METRO_OVER'
+            return 'METRO'
+        return 'METRO_OVER'
+    if any(k in full for k in ('부산', '대구', '광주', '대전', '울산')):
+        return 'METRO'
+    return 'OTHER'
+
+
+def get_small_tenant_threshold(
+    sido: str,
+    base_date: date | None = None,
+    usage: str = '주거',
+    sigungu: str = '',
+) -> tuple[int, int]:
     """
-    주택임대차보호법 지역별 소액임차인 보증금 기준 및 최우선변제 한도액 반환:
-    (보증금 상한, 최우선변제금 상한)
+    주택·상가건물 임대차보호법 시행령 기준 (최선순위 담보물권 설정일 기준):
+    (보증금/환산보증금 상한, 최우선변제금 상한) 반환
     """
-    if '서울' in sido:
-        return (165_000_000, 55_000_000)
-    if any(k in sido for k in ['인천', '경기', '세종', '용인', '화성', '김포']):
-        return (145_000_000, 48_000_000)
-    if any(k in sido for k in ['부산', '대구', '광주', '대전', '울산']):
-        return (85_000_000, 28_000_000)
-    return (75_000_000, 25_000_000)
+    region_tier = _classify_small_tenant_region(sido, sigungu)
+    ref_dt = base_date or date.today()
+
+    if usage == '상가':
+        # 상가건물임대차보호법 시행령 (환산보증금 = 보증금 + 월세*100 기준)
+        if region_tier == 'SEOUL':
+            return (65_000_000, 22_000_000)
+        if region_tier == 'METRO_OVER' or '부산' in (sido or ''):
+            return (55_000_000, 19_000_000)
+        if region_tier == 'METRO':
+            return (38_000_000, 13_000_000)
+        return (30_000_000, 10_000_000)
+
+    # 주택임대차보호법 시행령 시기별 기준표
+    if ref_dt >= date(2023, 2, 21):
+        table = {'SEOUL': (165_000_000, 55_000_000), 'METRO_OVER': (145_000_000, 48_000_000), 'METRO': (85_000_000, 28_000_000), 'OTHER': (75_000_000, 25_000_000)}
+    elif ref_dt >= date(2021, 5, 11):
+        table = {'SEOUL': (150_000_000, 50_000_000), 'METRO_OVER': (130_000_000, 43_000_000), 'METRO': (70_000_000, 23_000_000), 'OTHER': (60_000_000, 20_000_000)}
+    elif ref_dt >= date(2018, 9, 18):
+        table = {'SEOUL': (110_000_000, 37_000_000), 'METRO_OVER': (100_000_000, 34_000_000), 'METRO': (60_000_000, 20_000_000), 'OTHER': (50_000_000, 17_000_000)}
+    elif ref_dt >= date(2016, 3, 31):
+        table = {'SEOUL': (100_000_000, 34_000_000), 'METRO_OVER': (80_000_000, 27_000_000), 'METRO': (60_000_000, 20_000_000), 'OTHER': (50_000_000, 17_000_000)}
+    elif ref_dt >= date(2014, 1, 1):
+        table = {'SEOUL': (95_000_000, 32_000_000), 'METRO_OVER': (80_000_000, 27_000_000), 'METRO': (60_000_000, 20_000_000), 'OTHER': (45_000_000, 15_000_000)}
+    else:
+        table = {'SEOUL': (75_000_000, 25_000_000), 'METRO_OVER': (65_000_000, 22_000_000), 'METRO': (50_000_000, 17_000_000), 'OTHER': (40_000_000, 14_000_000)}
+    return table[region_tier]
 
 
 def simulate_dividend_distribution(case: AuctionCase, bid_price: int) -> dict:
@@ -165,7 +237,12 @@ def simulate_dividend_distribution(case: AuctionCase, bid_price: int) -> dict:
 
     base_dt = case.earliest_right_date
     deadline = case.dividend_req_deadline
-    max_deposit_limit, priority_cap = get_small_tenant_threshold(case.property.sido)
+    house_limit, house_cap = get_small_tenant_threshold(
+        case.property.sido, base_date=base_dt, usage='주거', sigungu=case.property.sigungu
+    )
+    comm_limit, comm_cap = get_small_tenant_threshold(
+        case.property.sido, base_date=base_dt, usage='상가', sigungu=case.property.sigungu
+    )
     half_house_value_cap = bid_price // 2
 
     # 참여 권리자 레코드 초기화
@@ -175,26 +252,46 @@ def simulate_dividend_distribution(case: AuctionCase, bid_price: int) -> dict:
     tenants = list(case.tenants.all())
     for t in tenants:
         key = f"tenant_{t.id}"
-        has_valid_div_req = bool(t.dividend_req_date and (not deadline or t.dividend_req_date <= deadline))
-        is_senior = bool(t.move_in_date and base_dt and t.move_in_date <= base_dt)
-        # 대항력 효력일은 전입신고 다음날 0시이나 실무 비교 시 move_in_date와 확정일 중 늦은 날 기준
+        moved_out = _is_tenant_moved_out(t)
+        has_valid_div_req = bool(
+            not moved_out
+            and t.dividend_req_date
+            and (not deadline or t.dividend_req_date <= deadline)
+        )
+        is_senior = bool(not moved_out and t.move_in_date and base_dt and t.move_in_date < base_dt)
+        # 대항력 효력일은 전입신고(사업자등록) 다음날 0시 -> max(move_in_date + 1일, fixed_date)
         eff_date = None
-        if t.move_in_date and t.fixed_date:
-            eff_date = max(t.move_in_date, t.fixed_date)
+        if not moved_out and t.move_in_date and t.fixed_date:
+            eff_date = max(t.move_in_date + timedelta(days=1), t.fixed_date)
+
+        converted_deposit = t.deposit + (t.monthly_rent * 100 if t.usage == '상가' else 0)
+        is_small_eligible = bool(
+            not moved_out
+            and t.move_in_date
+            and has_valid_div_req
+            and t.deposit > 0
+            and (
+                (t.usage == '주거' and t.deposit <= house_limit)
+                or (t.usage == '상가' and converted_deposit <= comm_limit)
+            )
+        )
+        small_cap = comm_cap if t.usage == '상가' else house_cap
 
         entries[key] = {
             'key': key,
             'kind': '임차인',
             'holder': f"{t.name} ({t.occupied_part})",
-            'right_type': '선순위 임차인' if is_senior else '주택/상가 임차인',
+            'right_type': '전출(대항력상실)' if moved_out else ('선순위 임차인' if is_senior else '주택/상가 임차인'),
             'priority_date': eff_date.strftime('%Y-%m-%d') if eff_date else (t.move_in_date.strftime('%Y-%m-%d') if t.move_in_date else '-'),
             'sort_date': eff_date or date(2099, 12, 31),
             'claim_amount': t.deposit,
             'received_amount': 0,
             'has_div_req': has_valid_div_req,
             'is_senior': is_senior,
+            'is_small_eligible': is_small_eligible,
+            'small_cap': small_cap,
             'usage': t.usage,
-            'priority_step_notes': [],
+            'priority_step_notes': ['전출로 대항력 상실'] if moved_out else [],
         }
 
     # (B) 등기부 채권자 등록 (소유권 제외, 청구금액 > 0 인 담보물권·압류·가압류)
@@ -219,16 +316,13 @@ def simulate_dividend_distribution(case: AuctionCase, bid_price: int) -> dict:
             'priority_step_notes': [],
         }
 
-    # --- 1순위: 소액임차인 최우선변제 ---
+    # --- 1순위: 소액임차인 최우선변제 (주거·상가, 말소기준권리일 기준 법령 한도 + 전입요건 충족) ---
     eligible_small = [
         e for e in entries.values()
-        if e['kind'] == '임차인'
-        and e['usage'] == '주거'
-        and e['has_div_req']
-        and 0 < e['claim_amount'] <= max_deposit_limit
+        if e['kind'] == '임차인' and e.get('is_small_eligible')
     ]
     if eligible_small and remaining > 0:
-        desired_list = [min(e['claim_amount'], priority_cap) for e in eligible_small]
+        desired_list = [min(e['claim_amount'], e['small_cap']) for e in eligible_small]
         total_desired = sum(desired_list)
         allowed_pool = min(remaining, half_house_value_cap, total_desired)
         for e, desired in zip(eligible_small, desired_list):

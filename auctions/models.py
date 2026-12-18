@@ -78,6 +78,7 @@ class AuctionCase(models.Model):
     appraisal_summary = models.TextField('감정평가서 지형·도로·구조 요약', blank=True, default='')
     recent_documents = models.JSONField('문건/송달내역 요약(JSON)', default=list, blank=True)
     risk_flags = models.JSONField('위험 태그(Red Flags JSON)', default=list, blank=True)
+    original_docs_meta = models.JSONField('수집된 법원 원본/상세 메타(JSON)', default=dict, blank=True)
 
     status = models.CharField('진행상태', max_length=20, choices=STATUS_CHOICES, default='NEW', db_index=True)
     is_notified = models.BooleanField('텔레그램 알림 발송 여부', default=False)
@@ -92,6 +93,15 @@ class AuctionCase(models.Model):
 
     def __str__(self) -> str:
         return f"[{self.region.court_name}] {self.case_no} (물건 {self.item_no})"
+
+    @builtins.property
+    def is_risky(self) -> bool:
+        return bool(
+            self.has_assumed_right
+            or self.property.is_violated
+            or self.property.road_ownership != 'PUBLIC'
+            or self.risk_flags
+        )
 
     @builtins.property
     def min_price_ratio(self) -> float:

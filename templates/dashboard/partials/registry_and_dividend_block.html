@@ -1,7 +1,8 @@
 {% load humanize korean_currency %}
 {% if upload_count %}
-<div class="warning-callout" style="background:#f0fdf4; border-color:#86efac; color:#14532d;">
+<div class="warning-callout callout-safe-box">
   🟢 등기부등본 PDF에서 총 <strong>{{ upload_count }}건</strong>의 갑구·을구 권리 내역을 자동 추출하여 말소기준권리 및 배당 시뮬레이션에 즉시 반영했습니다.
+  <a href="#dividend-result-container" class="btn btn-sm" style="margin-left:8px; text-decoration:none;">배당 결과 보기 ↓</a>
 </div>
 {% endif %}
 
@@ -12,6 +13,25 @@
             data-tooltip-title="말소기준권리"
             data-tooltip="경매에서 권리가 사라지는지(소멸) 낙찰자가 떠안는지(인수)를 가르는 기준선입니다. 가장 날짜가 빠른 근저당권·압류·가압류·담보가등기 등이 기준이 되며, 이 날짜보다 늦은 권리는 경매로 모두 깨끗이 말소됩니다.">?</button>
     : <strong>{{ case.earliest_right_date|date:"Y-m-d"|default:"미상" }}</strong> {{ case.earliest_right_desc }})
+  </div>
+  <!-- 인터넷등기소 등기부등본 PDF 자동 파싱 업로더 -->
+  <div class="no-print" style="margin-bottom: 12px;">
+    <form id="registry-upload-form"
+          hx-post="{% url 'analysis:upload_registry_pdf' case.id %}"
+          hx-target="#registry-and-dividend-wrapper"
+          hx-swap="innerHTML"
+          hx-encoding="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="format" value="html">
+      <input type="hidden" name="bid_price" id="upload-form-bid-hidden" value="{{ case.min_price }}">
+      <div id="registry-pdf-dropzone" class="pdf-dropzone">
+        <div class="dropzone-title">📄 인터넷등기소 등기부등본 PDF 자동 파싱 업로더 (클릭 또는 드래그 업로드)</div>
+        <div class="dropzone-sub">
+          PDF를 업로드하면 갑구·을구 권리 내역을 자동 추출하여 아래 <strong>등기부 권리 내역 및 배당 시뮬레이터</strong>에 즉시 반영합니다.
+        </div>
+        <input type="file" id="registry-pdf-input" name="registry_pdf" accept="application/pdf" style="display:none;">
+      </div>
+    </form>
   </div>
   <div class="table-responsive">
     <table class="report-table">

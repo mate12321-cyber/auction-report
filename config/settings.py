@@ -7,6 +7,7 @@ env = environ.Env(
     DEBUG=(bool, True),
     SECRET_KEY=(str, 'django-insecure-auction-report-default-key'),
     ALLOWED_HOSTS=(list, ['localhost', '127.0.0.1', '0.0.0.0', 'testserver']),
+    CSRF_TRUSTED_ORIGINS=(list, ['https://*.trycloudflare.com']),
     TIME_ZONE=(str, 'Asia/Seoul'),
     ALERT_DEFAULT_MAX_PRICE_RATIO=(float, 80.0),
     ALERT_DEFAULT_MIN_LOCATION_GRADE=(str, 'B'),
@@ -22,6 +23,7 @@ if env_file.exists():
 SECRET_KEY = env('SECRET_KEY')
 DEBUG = env('DEBUG')
 ALLOWED_HOSTS = env('ALLOWED_HOSTS')
+CSRF_TRUSTED_ORIGINS = env('CSRF_TRUSTED_ORIGINS')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -94,22 +96,30 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# Cache Configuration (API 일일 호출 한도 대응 및 데이터 캐싱)
+# Cache Configuration (API 일일 호출 한도 대응 및 프로세스 간 영속 캐싱)
 CACHES = {
     'default': {
-        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-        'LOCATION': 'auction-report-api-cache',
-        'TIMEOUT': 60 * 60 * 12,  # 12 hours
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': str(BASE_DIR / '.cache' / 'api_cache'),
+        'TIMEOUT': 60 * 60 * 24,  # 24 hours
+        'OPTIONS': {
+            'MAX_ENTRIES': 5000,
+        },
     }
 }
 
 # External API Keys & Fallback Configurations
-DATA_GO_KR_API_KEY = env('DATA_GO_KR_API_KEY', default='').strip()
+from urllib.parse import unquote as _url_unquote
+
+_raw_data_go_kr = env('DATA_GO_KR_API_KEY', default='').strip()
+DATA_GO_KR_API_KEY = _url_unquote(_raw_data_go_kr) if '%' in _raw_data_go_kr else _raw_data_go_kr
+VWORLD_API_KEY = env('VWORLD_API_KEY', default='').strip()
+
 MOLIT_REAL_TRADE_API_KEY = env('MOLIT_REAL_TRADE_API_KEY', default='').strip() or DATA_GO_KR_API_KEY
 MOLIT_BUILDING_LEDGER_API_KEY = env('MOLIT_BUILDING_LEDGER_API_KEY', default='').strip() or DATA_GO_KR_API_KEY
-MOLIT_LAND_PRICE_API_KEY = env('MOLIT_LAND_PRICE_API_KEY', default='').strip() or DATA_GO_KR_API_KEY
-MOLIT_LAND_PLAN_API_KEY = env('MOLIT_LAND_PLAN_API_KEY', default='').strip() or DATA_GO_KR_API_KEY
-NSDI_GIS_AGING_API_KEY = env('NSDI_GIS_AGING_API_KEY', default='').strip() or DATA_GO_KR_API_KEY
+MOLIT_LAND_PRICE_API_KEY = env('MOLIT_LAND_PRICE_API_KEY', default='').strip() or VWORLD_API_KEY
+MOLIT_LAND_PLAN_API_KEY = env('MOLIT_LAND_PLAN_API_KEY', default='').strip() or VWORLD_API_KEY
+NSDI_GIS_AGING_API_KEY = env('NSDI_GIS_AGING_API_KEY', default='').strip() or VWORLD_API_KEY
 
 # Naver Cloud Platform Maps (Web Dynamic Map / Geocoding / Panorama / Cadastral) & Naver Search API
 NCP_MAP_CLIENT_ID = env('NCP_MAP_CLIENT_ID', default='').strip()

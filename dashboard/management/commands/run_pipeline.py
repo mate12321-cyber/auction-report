@@ -13,7 +13,7 @@ class Command(BaseCommand):
     help = '초기 다중 지역 샘플 데이터 시딩 또는 정기 배치(크롤링 -> 입지/시세/방 분석 -> 권리/배당 분석 -> 텔레그램 알림)를 원스톱 실행합니다.'
 
     def add_arguments(self, parser):
-        parser.add_argument('--seed-regions', action='store_true', help='다중 지역(서울 관악구, 충남 천안시 서북구, 경기 성남 분당구) 기본 시드 생성')
+        parser.add_argument('--seed-regions', action='store_true', help='다중 지역(서울 관악구, 충남 천안시 서북구, 전북 익산시/군산시, 경기 성남 분당구) 기본 시드 생성')
         parser.add_argument('--fast', action='store_true', help='크롤러 대기시간 단축 모드')
         parser.add_argument('--mock-only', action='store_true', help='테스트용 Mock 피드 강제 사용')
 
@@ -22,6 +22,8 @@ class Command(BaseCommand):
             default_regions = [
                 ('B000210', '서울중앙지방법원', '서울특별시', '관악구', '11620', True),
                 ('B280814', '대전지방법원 천안지원', '충청남도', '천안시 서북구', '44133', True),
+                ('B000521', '전주지방법원 군산지원', '전북특별자치도', '익산시', '52140', True),
+                ('B000521', '전주지방법원 군산지원', '전북특별자치도', '군산시', '52130', True),
                 ('B250825', '수원지방법원 성남지원', '경기도', '성남시 분당구', '41135', False),
             ]
             for c_code, c_name, sido, sigungu, lawd, active in default_regions:

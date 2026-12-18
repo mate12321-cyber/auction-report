@@ -44,12 +44,14 @@ ENDPOINT_PATHS = {
     'caseDetail': '/pgj/pgj15A/selectAuctnCsSrchRslt.on',
     'notices': '/pgj/pgj143/selectRletDspslPbanc.on',
     'noticeDetail': '/pgj/pgj143/selectRletDspslPbancDtl.on',
+    'caseSchedules': '/pgj/pgj15A/selectCsDtlDxdyDts.on',
 }
 
 ENDPOINT_WARMUPS = {
     'courts': '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ143M01.xml&pgjId=143M01',
     'propertySearch': '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00',
     'caseDetail': '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ159M00.xml&pgjId=159M00',
+    'caseSchedules': '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ159M00.xml&pgjId=159M00',
     'notices': '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ143M01.xml&pgjId=143M01',
     'noticeDetail': '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ143M01.xml&pgjId=143M01',
 }
@@ -73,6 +75,8 @@ COURT_CODE_MAP = {
     '2811': 'B280814',  # 천안지원
     '2310': 'B000310',  # 부산지방법원
     '2312': 'B310812',  # 부산동부지원
+    '5210': 'B000520',  # 전주지방법원
+    '5211': 'B000521',  # 전주지방법원 군산지원
 }
 
 BLOCK_CACHE_KEY = 'courtauction:ip_blocked_until'
@@ -117,26 +121,42 @@ def classify_target_category(row: dict) -> str | None:
     """
     scl = str(row.get('sclsUtilCd') or '').strip()
     mcl = str(row.get('mclsUtilCd') or '').strip()
-    usg_nm = str(row.get('dspslUsgNm') or '')
-    desc = ' '.join(
+    usg_nm = str(row.get('dspslUsgNm') or '').strip()
+    struct_desc = ' '.join(
         str(row.get(k) or '')
-        for k in ('dspslUsgNm', 'pjbBuldList', 'buldNm', 'areaList', 'mulBigo')
+        for k in ('dspslUsgNm', 'pjbBuldList', 'buldNm', 'areaList')
     )
+    full_desc = f"{struct_desc} {row.get('mulBigo') or ''}"
 
-    if scl in ('20104', '21201') or '아파트' in usg_nm or '아파트' in desc:
+    commercial_kws = ('근린', '점포', '상가', '소매점', '음식점', '사무실', '근린생활')
+
+    # 1) 소분류 코드 및 공식 용도명(dspslUsgNm) 우선 판별 (비고란 주변 건물 언급으로 인한 오분류 방지)
+    if scl in ('20104', '21201') or '아파트' in usg_nm:
         return 'APT'
-    if scl in ('20106', '21202', '21203') or any(k in desc for k in ('다세대', '연립', '빌라')):
+    if scl in ('20106', '21202', '21203') or any(k in usg_nm for k in ('다세대', '연립', '빌라')):
         return 'VILLA'
-    if '다가구' in desc:
-        if any(k in desc for k in ('근린', '점포', '상가', '소매점', '음식점', '사무실')):
-            return 'COMMERCIAL_HOUSE'
-        return 'MULTI_HOUSE'
-    if any(k in desc for k in ('근린주택', '상가주택', '점포및주택', '주택및점포')):
+    if any(k in usg_nm for k in ('근린주택', '상가주택', '점포및주택', '주택및점포')):
         return 'COMMERCIAL_HOUSE'
-    if mcl in ('20100', '21100') and any(k in desc for k in ('단독주택', '주택')):
-        if any(k in desc for k in ('근린', '점포', '상가')):
+    if '다가구' in usg_nm or '다중주택' in usg_nm:
+        return 'COMMERCIAL_HOUSE' if any(k in full_desc for k in commercial_kws) else 'MULTI_HOUSE'
+    if '근린생활' in usg_nm or '근린시설' in usg_nm or '상가' in usg_nm:
+        if any(k in full_desc for k in ('주택', '주거', '원룸', '방', '다가구', '다중')):
             return 'COMMERCIAL_HOUSE'
-        return 'MULTI_HOUSE'
+        return None
+    if any(k in usg_nm for k in ('단독주택', '단독', '주택')):
+        return 'COMMERCIAL_HOUSE' if any(k in full_desc for k in commercial_kws) else 'MULTI_HOUSE'
+
+    # 2) 공식 용도명이 비어 있거나 모호한 경우 표제부/건물명 텍스트로 보조 판별
+    if '아파트' in struct_desc:
+        return 'APT'
+    if any(k in struct_desc for k in ('다세대', '연립', '빌라')):
+        return 'VILLA'
+    if any(k in full_desc for k in ('근린주택', '상가주택', '점포및주택', '주택및점포')):
+        return 'COMMERCIAL_HOUSE'
+    if '다가구' in full_desc or '다중주택' in full_desc:
+        return 'COMMERCIAL_HOUSE' if any(k in full_desc for k in commercial_kws) else 'MULTI_HOUSE'
+    if mcl in ('20100', '21100', '30100') and any(k in full_desc for k in ('단독주택', '주택')):
+        return 'COMMERCIAL_HOUSE' if any(k in full_desc for k in commercial_kws) else 'MULTI_HOUSE'
     return None
 
 
@@ -160,6 +180,76 @@ def parse_ymd_str(raw: str | None) -> date | None:
     return None
 
 
+def parse_case_schedules(
+    detail: dict | None,
+    item_no: int = 1,
+    fallback_min_price: int = 0,
+) -> list[tuple[int, date, int, str]]:
+    """대법원 사건상세(dlt_dxdyDtsLst 우선, 없으면 dlt_rletCsGdsDtsDxdyInf)에서 회차별 기일내역을 파싱한다."""
+    if not isinstance(detail, dict):
+        return []
+
+    DXDY_RSLT_CODE_MAP = {
+        '001': '매각',
+        '002': '유찰',
+        '003': '변경',
+        '004': '연기',
+        '005': '취하',
+        '006': '기각',
+        '007': '정지',
+    }
+
+    parsed: list[tuple[int, date, int, str]] = []
+    full_rows = detail.get('dlt_dxdyDtsLst') or []
+    if full_rows and isinstance(full_rows, list):
+        round_idx = 1
+        for row in full_rows:
+            if not isinstance(row, dict):
+                continue
+            seq = str(row.get('dspslGdsSeq') or item_no).strip()
+            if seq != str(item_no):
+                continue
+            raw_time = strip_html_tags(row.get('dxdyTime'))
+            m_dt = re.search(r'(\d{4})[.\-/](\d{2})[.\-/](\d{2})', raw_time)
+            if not m_dt:
+                continue
+            s_dt = parse_ymd_str(f'{m_dt.group(1)}{m_dt.group(2)}{m_dt.group(3)}')
+            if not s_dt:
+                continue
+
+            raw_prc = re.sub(r'[^0-9]', '', str(row.get('tsLwsDspslPrc') or ''))
+            s_min = int(raw_prc) if raw_prc else 0
+
+            knd = strip_html_tags(row.get('auctnDxdyKndNm')) or '매각기일'
+            rslt = strip_html_tags(row.get('dxdyRslt'))
+            if knd == '매각기일':
+                s_res = rslt or '진행예정'
+            else:
+                s_res = f'{knd} ({rslt})' if rslt else knd
+            parsed.append((round_idx, s_dt, s_min, s_res))
+            round_idx += 1
+        if parsed:
+            return parsed
+
+    dxdy_rows = detail.get('dlt_rletCsGdsDtsDxdyInf') or []
+    if dxdy_rows and isinstance(dxdy_rows, list):
+        round_idx = 1
+        for s_row in dxdy_rows:
+            if not isinstance(s_row, dict):
+                continue
+            if str(s_row.get('dspslGdsSeq') or item_no) != str(item_no):
+                continue
+            s_dt = parse_ymd_str(s_row.get('dspslDxdyYmd') or s_row.get('dxdyYmd'))
+            if not s_dt:
+                continue
+            s_min = int(float(s_row.get('lwsDspslPrc') or fallback_min_price or 0))
+            raw_code = strip_html_tags(s_row.get('rsltCd') or s_row.get('auctnDxdyRsltCd'))
+            s_res = DXDY_RSLT_CODE_MAP.get(raw_code, raw_code) or '진행예정'
+            parsed.append((round_idx, s_dt, s_min, s_res))
+            round_idx += 1
+    return parsed
+
+
 def build_property_search_payload(
     lawd_cd: str,
     page_no: int = 1,
@@ -181,7 +271,7 @@ def build_property_search_payload(
     has_region = bool(sd_cd and sgg_cd)
 
     dt_from = sale_date_from or date.today()
-    dt_to = sale_date_to or (date.today() + timedelta(days=60))
+    dt_to = sale_date_to or (date.today() + timedelta(days=90))
 
     return {
         'dma_pageInfo': {
@@ -268,14 +358,18 @@ class CourtAuctionPgjLiveClient:
         timeout_sec: float = 12.0,
         min_delay_sec: float | None = None,
         max_delay_sec: float | None = None,
-        max_calls_per_session: int = 20,
+        max_calls_per_session: int | None = None,
         fast_test_mode: bool = False,
     ):
         self.base_url = base_url.rstrip('/')
         self.timeout_sec = timeout_sec
         self.min_delay = min_delay_sec if min_delay_sec is not None else max(2.0, float(getattr(settings, 'CRAWLER_MIN_DELAY_SEC', 2.0)))
         self.max_delay = max_delay_sec if max_delay_sec is not None else max(3.5, float(getattr(settings, 'CRAWLER_MAX_DELAY_SEC', 4.0)))
-        self.max_calls = max_calls_per_session
+        self.max_calls = (
+            max_calls_per_session
+            if max_calls_per_session is not None
+            else int(getattr(settings, 'CRAWLER_MAX_CALLS_PER_SESSION', 60))
+        )
         self.fast_test_mode = fast_test_mode
 
         self.http_client: httpx.AsyncClient | None = None
@@ -406,32 +500,77 @@ class CourtAuctionPgjLiveClient:
         await self._polite_jitter()
         self.calls_count += 1
 
-        # Tier 1: httpx 직접 호출
-        try:
-            await self._warmup_http(endpoint_key)
-            client = await self._get_http_client()
-            resp = await client.post(path, headers=self._build_headers(endpoint_key), json=body)
-            if resp.status_code == 400:
-                logger.warning('대법원 WAF HTTP 400 감지 (%s) -> Playwright Chromium 폴백 시도', path)
-                return await self._post_via_playwright_fallback(endpoint_key, body)
-            if resp.status_code >= 400:
-                raise CourtAuctionNetworkError(f'대법원 응답 HTTP {resp.status_code} ({path})')
-            return self._validate_payload(resp.json(), path)
-        except CourtAuctionBlockedError:
-            raise
-        except httpx.RequestError as exc:
-            raise CourtAuctionNetworkError(f'대법원 사이트 접속 타임아웃/점검 중 ({path}): {exc}') from exc
+        # Tier 1: httpx 직접 호출 (연결 끊김 시 세션 재초기화 후 최대 1회 자동 재시도)
+        last_exc: Exception | None = None
+        for attempt in range(2):
+            try:
+                await self._warmup_http(endpoint_key)
+                client = await self._get_http_client()
+                resp = await client.post(path, headers=self._build_headers(endpoint_key), json=body)
+                if resp.status_code == 400:
+                    logger.warning('대법원 WAF HTTP 400 감지 (%s) -> Playwright Chromium 폴백 시도', path)
+                    return await self._post_via_playwright_fallback(endpoint_key, body)
+                if resp.status_code >= 400:
+                    raise CourtAuctionNetworkError(f'대법원 응답 HTTP {resp.status_code} ({path})')
+                return self._validate_payload(resp.json(), path)
+            except CourtAuctionBlockedError:
+                raise
+            except httpx.RequestError as exc:
+                last_exc = exc
+                if attempt == 0:
+                    logger.warning('대법원 연결 끊김 감지 (%s: %s) -> 세션 재초기화 후 1회 재시도', path, exc)
+                    if self.http_client and not self.http_client.is_closed:
+                        try:
+                            await self.http_client.aclose()
+                        except Exception:
+                            pass
+                    self.http_client = None
+                    self.warmed_endpoints.discard(endpoint_key)
+                    await asyncio.sleep(0.05 if self.fast_test_mode else 1.2)
+                    continue
+                raise CourtAuctionNetworkError(f'대법원 사이트 접속 타임아웃/점검 중 ({path}): {exc}') from exc
 
-    async def search_region_properties(self, lawd_cd: str, court_code: str = '', page_no: int = 1, page_size: int = 50) -> list[dict]:
+        raise CourtAuctionNetworkError(f'대법원 사이트 접속 타임아웃/점검 중 ({path}): {last_exc}')
+
+    async def search_region_properties(
+        self,
+        lawd_cd: str,
+        court_code: str = '',
+        page_no: int = 1,
+        page_size: int = 50,
+        usage_large: str = '20000',
+    ) -> list[dict]:
         body = build_property_search_payload(
             lawd_cd=lawd_cd,
             court_code=court_code,
             page_no=page_no,
             page_size=page_size,
+            usage_large=usage_large,
         )
         payload = await self.post_json('propertySearch', body)
         rows = (payload.get('data') or {}).get('dlt_srchResult') or []
         return rows if isinstance(rows, list) else []
+
+    async def fetch_case_schedules(self, court_code: str, cs_no: str) -> list[dict]:
+        b_code = normalize_court_code(court_code)
+        if not b_code or not cs_no:
+            return []
+        body = {
+            'dma_srchDxdyDtsLst': {
+                'cortOfcCd': b_code,
+                'csNo': cs_no,
+            }
+        }
+        try:
+            payload = await self.post_json('caseSchedules', body)
+            data = payload.get('data') if isinstance(payload, dict) else None
+            rows = (data or {}).get('dlt_dxdyDtsLst') if isinstance(data, dict) else None
+            return rows if isinstance(rows, list) else []
+        except CourtAuctionBlockedError:
+            raise
+        except Exception as exc:
+            logger.debug('기일내역 탭 조회 생략 (%s %s): %s', b_code, cs_no, exc)
+            return []
 
     async def fetch_case_detail(self, court_code: str, case_no: str) -> dict | None:
         b_code = normalize_court_code(court_code)
@@ -445,7 +584,13 @@ class CourtAuctionPgjLiveClient:
         }
         try:
             payload = await self.post_json('caseDetail', body)
-            return payload.get('data') if isinstance(payload, dict) else None
+            data = payload.get('data') if isinstance(payload, dict) else None
+            if isinstance(data, dict):
+                internal_cs_no = str((data.get('dma_csBasInf') or {}).get('csNo') or case_no).strip()
+                sched_rows = await self.fetch_case_schedules(b_code, internal_cs_no)
+                if sched_rows:
+                    data['dlt_dxdyDtsLst'] = sched_rows
+            return data
         except CourtAuctionBlockedError:
             raise
         except Exception as exc:
